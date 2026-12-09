@@ -8,6 +8,7 @@ import { openVideo } from '../pose/processVideo';
 import { readFrames } from '../pose/frames';
 import { drawOverlayAt } from '../ui/overlay';
 import { tt, ttf, DS } from '../i18n';
+import { STORY_H, STORY_W, drawEndCard, drawStoryFrame, velocitySeries } from './story';
 
 export const canExportVideo = () => typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined';
 
@@ -57,10 +58,23 @@ function hud(g: CanvasRenderingContext2D, an: Analysis, t: number) {
   g.restore();
 }
 
+export interface ExportOpts {
+  ghost: boolean;
+  labels: boolean;
+  /** 'story': 1080×1920 for Instagram reels and stories, with the numbers, a chart and a closing card. */
+  format?: 'original' | 'story';
+  /** Story only: bar speed and power in the panel and on the closing card. */
+  metrics?: boolean;
+  /** Story only: the line under the exercise name (load, reps, date). */
+  sub?: string;
+}
+
+const END_CARD = 2.5;
+
 export async function exportVideo(
   blob: Blob,
   an: Analysis,
-  o: { ghost: boolean; labels: boolean },
+  o: ExportOpts,
   onProgress: (share: number) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
@@ -72,15 +86,30 @@ export async function exportVideo(
     const k = Math.min(1, 1080 / Math.min(v.videoWidth, v.videoHeight));
     const width = Math.round((v.videoWidth * k) / 2) * 2;
     const height = Math.round((v.videoHeight * k) / 2) * 2;
-    const config = await pickConfig(width, height);
+    const story = o.format === 'story';
+    const outW = story ? STORY_W : width;
+    const outH = story ? STORY_H : height;
+    const config = await pickConfig(outW, outH);
     if (!config) throw new Error(tt('To urządzenie nie ma kodera H.264 dostępnego dla przeglądarki.'));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const g = canvas.getContext('2d')!;
     const scale = width / an.width;
+    // the story is drawn on its own canvas around the clip frame
+    const out = story ? document.createElement('canvas') : canvas;
+    out.width = outW;
+    out.height = outH;
+    const og = out.getContext('2d')!;
+    const series = story && o.metrics ? velocitySeries(an) : [];
+    const so = { metrics: !!o.metrics };
+    const info = { sub: o.sub ?? '' };
+    if (story && document.fonts) {
+      // canvas text falls back silently when a font is not loaded yet
+      await Promise.all(['600 40px "Barlow Condensed"', '400 30px "Barlow"'].map((f) => document.fonts.load(f).catch(() => null)));
+    }
     const target = new ArrayBufferTarget();
-    const muxer = new Muxer({ target, video: { codec: 'avc', width, height }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+    const muxer = new Muxer({ target, video: { codec: 'avc', width: outW, height: outH }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
     let failure: unknown = null;
     const enc = new VideoEncoder({
       output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
@@ -92,6 +121,14 @@ export async function exportVideo(
     const to = an.frames.length ? an.frames[an.frames.length - 1].t : v.duration || 1;
     const dur = Math.max(0.1, to - from);
     let n = 0;
+    const push = async (t: number) => {
+      if (failure) throw failure;
+      const frame = new VideoFrame(out, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
+      enc.encode(frame, { keyFrame: n % (FPS * 2) === 0 });
+      frame.close();
+      n++;
+      while (enc.encodeQueueSize > 4) await new Promise((r) => enc.addEventListener('dequeue', r, { once: true }));
+    };
     await readFrames(
       {
         blob,
@@ -102,19 +139,26 @@ export async function exportVideo(
         from,
         to,
         onFrame: async (t) => {
-          if (failure) throw failure;
-          drawOverlayAt(g, an, t, { ...o, scale });
-          hud(g, an, t);
-          const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
-          enc.encode(frame, { keyFrame: n % (FPS * 2) === 0 });
-          frame.close();
-          n++;
-          onProgress(Math.min(1, (t - from) / dur));
-          while (enc.encodeQueueSize > 4) await new Promise((r) => enc.addEventListener('dequeue', r, { once: true }));
+          drawOverlayAt(g, an, t, { ghost: o.ghost, labels: o.labels, scale });
+          if (story) drawStoryFrame(og, canvas, an, t, series, so, info);
+          else hud(g, an, t);
+          await push(t);
+          onProgress(Math.min(1, (t - from) / (dur + (story ? END_CARD : 0))));
         },
       },
       'webcodecs',
     );
+    if (story) {
+      // a closing card over the last frame, a couple of seconds long
+      const frames = Math.round(END_CARD * FPS);
+      for (let i = 0; i < frames; i++) {
+        if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+        drawEndCard(og, canvas, an, so, info, i / frames);
+        const t = to + (i + 1) / FPS;
+        await push(t);
+        onProgress(Math.min(1, (dur + (i + 1) / FPS) / (dur + END_CARD)));
+      }
+    }
     await enc.flush();
     enc.close();
     if (failure) throw failure;

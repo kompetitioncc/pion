@@ -403,3 +403,13 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 .hud .hold i{display:block;height:100%;background:#fff;transition:width .1s linear}
 .screen .big-count{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:var(--display);font-size:min(28vw,180px);line-height:1;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6)}
 .cam-pick{display:grid;gap:6px}
+/* video export sheet: preview beside the options on wide screens */
+.sheet.export{display:grid;gap:14px;width:min(760px,100%)}
+.export-body{display:grid;gap:16px}
+@media(min-width:700px){.export-body{grid-template-columns:240px minmax(0,1fr)}}
+.export-preview{display:grid;place-items:center;background:#0a0b0d;border-radius:14px;overflow:hidden;min-height:120px;position:relative}
+.export-preview canvas{width:100%;height:auto;display:block}
+.export-preview.story{width:min(240px,56vw);aspect-ratio:9/16;justify-self:center}
+.export-preview.story canvas{height:100%}
+.export-preview .small{position:absolute}
+.export-preview:not(.story) canvas{max-height:44vh;width:auto;max-width:100%}

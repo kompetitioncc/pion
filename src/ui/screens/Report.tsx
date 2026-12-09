@@ -14,6 +14,7 @@ import { useStrava } from './StravaPanel';
 import { tt, ttf, DS } from '../../i18n';
 import { BETA } from '../../billing/billing';
 import { BugSheet, HelpModel } from './Feedback';
+import { ExportSheet } from './ExportSheet';
 
 export const f1 = (v: number) => v.toFixed(1).replace('.', DS);
 export const f2 = (v: number) => v.toFixed(2).replace('.', DS);
@@ -310,7 +311,7 @@ export function Report({ id }: { id: string }) {
   const [picked, setPicked] = useState<Rep | null>(null);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState<string | undefined>(videoFor[id]);
-  const [exporting, setExporting] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
   const strava = useStrava();
   const [sent, setSent] = useState<string | null>(() => sentId(id));
   const [sending, setSending] = useState(false);
@@ -399,23 +400,6 @@ export function Report({ id }: { id: string }) {
     }
   };
 
-  const saveVideo = async () => {
-    if (!url || exporting !== null) return;
-    setExporting(0);
-    const ac = new AbortController();
-    try {
-      const [{ exportVideo }, { shareFile }] = await Promise.all([import('../../report/video'), import('../../report/share')]);
-      const blob = await (await fetch(url)).blob();
-      const out = await exportVideo(blob, a, { ghost: true, labels: true }, setExporting, ac.signal);
-      const day = new Date(s.createdAt).toISOString().slice(0, 10);
-      await shareFile(out, `pion-${a.exercise}-${day}.mp4`, ttf('{0}: analiza techniki', ex.name));
-    } catch (e) {
-      toast((e as Error).message || tt('Nie udało się zapisać wideo'));
-    } finally {
-      setExporting(null);
-    }
-  };
-
   return (
     <div className="wrap">
       <button className="back" onClick={() => go({ name: 'history' })}>
@@ -434,8 +418,8 @@ export function Report({ id }: { id: string }) {
         </div>
         <div className="row">
           {url && !a.unreliable && typeof VideoEncoder !== 'undefined' && (
-            <button className="btn" onClick={saveVideo} disabled={exporting !== null}>
-              <Icon.video /> {exporting !== null ? ttf('Zapisywanie wideo {0}%', Math.round(exporting * 100)) : tt('Wideo z liniami')}
+            <button className="btn" onClick={() => setExporting(true)}>
+              <Icon.video /> {tt('Wideo na rolkę')}
             </button>
           )}
           {strava && !s.sample &&
@@ -776,6 +760,7 @@ export function Report({ id }: { id: string }) {
             {tt('Zgłoś problem z tą analizą')}</button>
         </p>
       )}
+      {exporting && url && <ExportSheet s={s} url={url} onClose={() => setExporting(false)} />}
       {bug && <BugSheet onClose={() => setBug(false)} screen="report" session={s.sample ? undefined : s.id} />}
 
       <p className="fine section">
