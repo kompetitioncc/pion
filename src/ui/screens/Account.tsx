@@ -8,6 +8,7 @@ import { clearPrefs, FREE_PER_WEEK, getKeepVideo, getProfile, getVoice, setKeepV
 import { clearTraining } from '../../store/training';
 import { Mark } from '../icons';
 import { StravaPanel } from './StravaPanel';
+import { BugSheet } from './Feedback';
 import { tt, ttf, LOCALE, lang, setLang } from '../../i18n';
 
 const LEGAL = { terms: '#regulamin', privacy: '#prywatnosc' };
@@ -139,6 +140,7 @@ export function Account() {
   const [voice, setV] = useState(getVoice());
   const [keep, setK] = useState(getKeepVideo());
   const [confirm, setConfirm] = useState(false);
+  const [bug, setBug] = useState(false);
   const save = () => {
     const hv = Number(h.replace(',', '.')), mv = Number(m.replace(',', '.'));
     if (hv >= 120 && hv <= 230 && mv >= 30 && mv <= 250) {
@@ -163,6 +165,8 @@ export function Account() {
                 <h2>{tt('Zamknięta beta')}</h2>
                 <p style={{ opacity: 0.9 }}>{tt('Masz wszystkie funkcje Pro za darmo na czas testów. Płatności są wyłączone.')}</p>
               </div>
+              <button className="btn" onClick={() => setBug(true)}>
+                {tt('Zgłoś błąd')}</button>
             </div>
           ) : plan.active ? (
             <div className="plan">
@@ -255,6 +259,9 @@ export function Account() {
           <h2>{tt('Prywatność')}</h2>
           <p>
             {tt('Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu ani komputera: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń. Do Stravy trafia tylko to, co sam wyślesz: nazwa ćwiczenia, serie, ciężar i wynik, bez wideo.')}</p>
+          {billing.kind === 'beta' && (
+            <p className="small">{tt('W becie możesz sam wysłać zespołowi wybraną analizę (szkielet ruchu, wyniki i Twoje poprawki, opcjonalnie nagranie), żeby pomóc dopracować model. Bez Twojego kliknięcia nic nie jest wysyłane, a wysłaną analizę wycofasz z jej raportu.')}</p>
+          )}
           <p className="muted small">{tt('Nie mamy kont użytkowników ani analityki. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
           {!confirm ? (
             <div>
@@ -294,6 +301,7 @@ export function Account() {
           <p className="fine">{COPYRIGHT}</p>
         </div>
       </div>
+      {bug && <BugSheet onClose={() => setBug(false)} screen="account" />}
     </div>
   );
 }

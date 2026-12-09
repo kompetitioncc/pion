@@ -21,3 +21,14 @@ run_worker_first = true
 BETA = "1"
 APP_ORIGINS = ""
 TRIAL_DAYS = "7"
+
+# Beta data (bug reports, analyses testers choose to send): rows in D1, skeletons and videos in KV.
+# Schema: server/schema.sql. Admin view: /api/admin (secret ADMIN_PASSWORD).
+[[d1_databases]]
+binding = "DB"
+database_name = "pion"
+database_id = "f9dbaf0f-690c-49dd-aed3-2eafa98d11ca"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "18936e88ac624dce8795dc793cf1dbbb"

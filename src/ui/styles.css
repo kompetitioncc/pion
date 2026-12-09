@@ -125,6 +125,7 @@ a{color:var(--plate)}
 label.f{display:grid;gap:6px;font-weight:600;font-size:15px}
 label.f span.hint{font-weight:400;color:var(--muted);font-size:14px}
 .unit{position:relative}
+textarea{font:inherit;color:inherit;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:12px 14px;font-size:16px;resize:vertical;min-height:84px;font-weight:400}
 .unit input{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 44px 0 14px;font-size:17px}
 .unit em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted)}
 .actions{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(14em,1fr))}

@@ -139,3 +139,9 @@ export function noindex(res: Response): Response {
   r.headers.set('x-robots-tag', NOINDEX['x-robots-tag']);
   return r;
 }
+
+/** The tester behind a request: the first 12 hex digits of their invite-code hash (no code, no name). */
+export function testerOf(req: Request): string | null {
+  const c = cookieOf(req);
+  return c ? c.slice(0, 12) : null;
+}

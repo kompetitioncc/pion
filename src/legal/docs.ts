@@ -142,7 +142,7 @@ export function privacy(o: Operator | null = operator()): LegalDoc {
         p: [
           tt('Nagrania, punkty ciała wykryte w klatkach, wyniki analiz, kadry z powtórzeń, wzrost i masa ciała, plan treningowy i zaimportowane treningi cardio są zapisywane w pamięci aplikacji na Twoim urządzeniu (IndexedDB i localStorage). Model ruchu działa na urządzeniu, więc obraz z kamery i nagrania nie są nigdzie wysyłane. Sprzedawca nie ma do tych danych dostępu.'),
           tt('Możesz w każdej chwili usunąć pojedynczą analizę albo wszystko naraz (Konto, „Usuń wszystkie dane z urządzenia”). Domyślnie aplikacja trzyma 30 ostatnich nagrań, żeby można było je obejrzeć z liniami; zapisywanie nagrań wyłączysz w ustawieniach.'),
-          tt('Pion nie zakłada kont, nie używa analityki, reklam ani plików śledzących. Pamięć przeglądarki służy wyłącznie działaniu aplikacji, więc nie wymaga zgody na pliki cookies.'),
+          tt('Pion nie zakłada kont, nie używa analityki, reklam ani plików śledzących. Wyjątkiem są dane, które sam wyślesz w czasie testów (niżej). Pamięć przeglądarki służy wyłącznie działaniu aplikacji, więc nie wymaga zgody na pliki cookies.'),
         ],
       },
       {
@@ -164,6 +164,15 @@ export function privacy(o: Operator | null = operator()): LegalDoc {
         p: [
           tt('Połączenie ze Stravą przechodzi przez serwer Pion. Serwer wymienia kod autoryzacji na klucze dostępu, szyfruje je i oddaje aplikacji; zaszyfrowane klucze są przechowywane na Twoim urządzeniu, a serwer ich nie zapisuje. Gdy synchronizujesz, serwer pobiera listę Twoich treningów cardio i przekazuje ją do aplikacji; gdy wysyłasz serię, przekazuje do Stravy jej opis (ćwiczenie, serie, powtórzenia, ciężar, prędkość), bez wideo.'),
           tt('Podstawa: Twoje żądanie wykonania usługi (art. 6 ust. 1 lit. b RODO). Odbiorcą danych jest Strava, Inc. (USA), działająca na swoich zasadach. Połączenie zerwiesz w aplikacji (Konto, Strava) albo w ustawieniach Stravy.'),
+        ],
+      },
+      {
+        h: tt('Zgłoszenia błędów i analizy wysłane w czasie testów'),
+        p: [
+          tt('W czasie testów możesz wysłać zgłoszenie błędu lub pomysł. Zapisujemy jego treść, rodzaj, ekran, na którym powstało, e-mail, jeśli go podasz, oraz dane techniczne: model urządzenia i przeglądarki, rozmiar ekranu i język aplikacji. Podstawa: prawnie uzasadniony interes w usuwaniu błędów (art. 6 ust. 1 lit. f RODO). Przechowujemy je do zakończenia testów, najdłużej 24 miesiące.'),
+          tt('Możesz też, pod raportem z analizy, wysłać zespołowi tę jedną analizę: szkielet ruchu (punkty ciała wykryte w klatkach), wyniki, Twoje poprawki (faktyczna liczba powtórzeń, odczucie co do oceny, komentarz), wzrost, masę ciała i ciężar oraz, jeśli to zaznaczysz, samo nagranie. Na nagraniu może być widać Twoją twarz i otoczenie. Nic nie jest wysyłane bez Twojego kliknięcia.'),
+          tt('Te dane służą wyłącznie do sprawdzania i ulepszania liczenia powtórzeń i oceny techniki w Pion; nie publikujemy ich, nie sprzedajemy i nie używamy do rozpoznawania osób. Mają do nich dostęp tylko osoby rozwijające Pion. Podstawa: Twoja zgoda (art. 6 ust. 1 lit. a RODO), którą wycofasz w każdej chwili przyciskiem „Wycofaj zgodę i usuń z serwera” w raporcie albo pisząc do administratora; wtedy usuwamy analizę i nagranie z serwera. Wycofanie zgody nie wpływa na zgodność z prawem przetwarzania przed wycofaniem. Bez wycofania przechowujemy je do zakończenia prac nad modelem, najdłużej 24 miesiące.'),
+          tt('Przesłane dane przechowujemy w usługach Cloudflare, Inc. (baza danych i magazyn plików). Wysłanie łączymy tylko z losowym identyfikatorem kodu zaproszenia, nie z Twoim imieniem. Kopia zgłoszenia błędu może zostać wysłana e-mailem do zespołu przez Resend, Inc. (USA). Przekazanie danych do USA odbywa się na podstawie standardowych klauzul umownych lub programu EU-U.S. Data Privacy Framework.'),
         ],
       },
       {

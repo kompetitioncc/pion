@@ -12,6 +12,8 @@ import { getGoal, maxima } from '../../store/training';
 import { sentId, uploadSession } from '../../integrations/strava';
 import { useStrava } from './StravaPanel';
 import { tt, ttf, DS } from '../../i18n';
+import { BETA } from '../../billing/billing';
+import { BugSheet, HelpModel } from './Feedback';
 
 export const f1 = (v: number) => v.toFixed(1).replace('.', DS);
 export const f2 = (v: number) => v.toFixed(2).replace('.', DS);
@@ -312,6 +314,7 @@ export function Report({ id }: { id: string }) {
   const strava = useStrava();
   const [sent, setSent] = useState<string | null>(() => sentId(id));
   const [sending, setSending] = useState(false);
+  const [bug, setBug] = useState(false);
   useEffect(() => {
     getSession(id).then(setS).catch(() => setS(null));
     if (videoFor[id]) return;
@@ -752,6 +755,15 @@ export function Report({ id }: { id: string }) {
           </div>
         </section>
       )}
+
+      {BETA && !s.sample && <HelpModel s={s} />}
+      {BETA && (
+        <p className="section">
+          <button className="btn ghost" onClick={() => setBug(true)}>
+            {tt('Zgłoś problem z tą analizą')}</button>
+        </p>
+      )}
+      {bug && <BugSheet onClose={() => setBug(false)} screen="report" session={s.sample ? undefined : s.id} />}
 
       <p className="fine section">
         {tt('Pion ocenia geometrię ruchu z obrazu 2D. Wartości w centymetrach, m/s i watach są szacunkami z wzrostu i ujęcia kamery. To narzędzie treningowe, nie diagnoza: przy bólu przerwij ćwiczenie i skonsultuj się z fizjoterapeutą.')}</p>

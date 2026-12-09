@@ -20,9 +20,11 @@
 //   POST /api/strava/upload {…}            (Bearer sealed) creates a manual WeightTraining activity → {id, token?}
 //   POST /api/strava/disconnect            (Bearer sealed) revokes access at Strava
 
-import { gate, noindex, type BetaEnv } from './beta';
+import { gate, noindex, testerOf, type BetaEnv } from './beta';
+import { dataRoute, type DataEnv, type Who } from './data';
+import { HttpError } from './http';
 
-export interface Env extends BetaEnv {
+export interface Env extends BetaEnv, DataEnv {
   STRIPE_SECRET_KEY: string;
   STRIPE_PRICE_ID: string;
   LICENSE_SECRET: string;
@@ -87,14 +89,11 @@ async function stripe<T>(env: Env, method: 'GET' | 'POST', path: string, form?: 
   return json;
 }
 
-class HttpError extends Error {
-  constructor(public status: number, msg: string) {
-    super(msg);
-  }
-}
 
+/** APP_ORIGINS, plus the worker's own origin (the beta serves the app from it). */
+let selfOrigin = '';
 function origins(env: Env) {
-  return env.APP_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+  return [...(env.APP_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean), ...(selfOrigin ? [selfOrigin] : [])];
 }
 
 /** Only return to our own app: prevents the API being used as an open redirect. */
@@ -326,10 +325,14 @@ async function stravaRoute(req: Request, env: Env, url: URL, p: string): Promise
   throw new HttpError(404, 'not found');
 }
 
-async function route(req: Request, env: Env): Promise<unknown> {
+async function route(req: Request, env: Env, who: Who, ctx?: Ctx): Promise<unknown> {
   const url = new URL(req.url);
   const p = url.pathname;
   if (p.startsWith('/api/strava/')) return stravaRoute(req, env, url, p);
+  if (p === '/api/feedback' || p.startsWith('/api/contrib') || p.startsWith('/api/admin')) {
+    const out = await dataRoute(req, env, p, who, ctx);
+    if (out !== undefined) return out;
+  }
   if (req.method === 'GET' && p === '/api/price') {
     const pr = await stripe<{ unit_amount: number; currency: string }>(env, 'GET', `prices/${env.STRIPE_PRICE_ID}`);
     const price = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: pr.currency.toUpperCase() }).format(pr.unit_amount / 100);
@@ -409,10 +412,16 @@ async function route(req: Request, env: Env): Promise<unknown> {
   throw new HttpError(404, 'not found');
 }
 
+interface Ctx {
+  waitUntil(p: Promise<unknown>): void;
+}
+
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    // closed beta: the gate first, then the app's files (the worker runs first for every path)
-    if (env.BETA === '1' || env.BETA_CODES) {
+  async fetch(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
+    selfOrigin = new URL(req.url).origin;
+    const admin = new URL(req.url).pathname.startsWith('/api/admin');
+    // closed beta: the gate first (the admin pages have their own password), then the app's files
+    if ((env.BETA === '1' || env.BETA_CODES) && !admin) {
       const g = await gate(req, env);
       if (g) return g;
       if (!new URL(req.url).pathname.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));
@@ -422,19 +431,21 @@ export default {
       ? {
           'access-control-allow-origin': origin,
           'access-control-allow-headers': 'authorization, content-type',
-          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
           vary: 'origin',
         }
       : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
-      const out = await route(req, env);
+      const out = await route(req, env, { tester: testerOf(req), userId: null }, ctx);
       if (out instanceof Response) return out;
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       const msg = e instanceof HttpError ? e.message : 'Błąd serwera';
-      return new Response(msg, { status, headers: { 'content-type': 'text/plain; charset=utf-8', ...cors } });
+      const extra = (e as { headers?: Record<string, string> }).headers ?? {};
+      if (status === 500) console.error(e);
+      return new Response(msg, { status, headers: { 'content-type': 'text/plain; charset=utf-8', ...extra, ...cors } });
     }
   },
 };

@@ -1,10 +1,11 @@
 // Sessions live only on this device (IndexedDB): the skeleton (19 landmarks per frame,
 // ≤15 fps), one still per rep and, unless switched off, the original video so the report
-// can draw its lines on the real recording later. Nothing here is ever uploaded.
+// can draw its lines on the real recording later. Nothing here is uploaded, except one analysis a beta
+// tester explicitly sends from its report (src/beta/contrib.ts).
 import type { Analysis, FrameRec, Lm, Pose } from '../engine/types';
 import { freshVelocity, setsOf } from '../engine/vbt';
 
-const KEEP = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+export const KEEP = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 
 export interface Session {
   id: string;
