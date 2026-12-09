@@ -141,7 +141,13 @@ ${exRows}
     <p>Obraz z jednej kamery jest płaski. Kąty są wiarygodne z ujęcia, dla którego reguła jest napisana, a centymetry, m/s i waty to szacunki przeliczone z Twojego wzrostu. Aplikacja pokazuje je jako szacunki i nie ocenia tego, czego z danego ujęcia nie widać.</p>
     <p>Wzorzec na wideo i reguły oceny sprawdzają testy automatyczne. Sylwetka, która porusza się dokładnie po wzorcu, musi przejść wszystkie reguły swojego ćwiczenia, także z drganiem punktów takim jak na nagraniu z telefonu. Prędkość tej samej serii policzona z 15, 24 i 30 klatek na sekundę musi wyjść taka sama z dokładnością do 3%. Prawdziwe nagrania porównujemy klatka po klatce z tym, co pokazuje raport; tak znaleźliśmy na przykład fałszywe odrywanie pięt, gdy stopy zasłaniała skrzynia.</p>
     <p>Gdy model gubi nogi, na przykład zasłonięte talerzem przy martwym ciągu, Pion nie pokazuje przypadkowych liczb, tylko mówi, jak przestawić kamerę. Czego jeszcze nie zrobiliśmy: nie porównaliśmy wyników z laboratoryjnym systemem motion capture ani z enkoderem liniowym na sztandze. Do tego czasu traktuj prędkość jako dobrą miarę zmian między seriami, a nie wynik laboratoryjny.</p>
+    <p>Poniżej cudze nagranie z wolną licencją, przepuszczone przez Pion bez żadnych poprawek. Kamera stoi skośnie z tyłu, a stojak zasłania część stóp. Pion policzył oba powtórzenia, ocenił głębokość i tempo, a czterech reguł, których z tego kąta nie da się rzetelnie sprawdzić, nie ocenił i napisał to wprost.</p>
   </div>
+  <div class="pair wide-left">
+    <figure>${shot('cc-squat', 'Raport Pion z nagrania przysiadu filmowanego skośnie z tyłu: linie na sylwetce, ocena 100, dwa powtórzenia, prędkość 0,53 m/s, oraz komunikaty: kamera stoi pod kątem, z tego ujęcia nie oceniamy tułowia, pięt, kolan i symetrii.')}<figcaption>Raport z obcego nagrania: to, czego nie widać, jest nazwane, a nie zgadywane.</figcaption></figure>
+    <figure>${shot('cc-squat-frame', 'Klatka z dołu przysiadu z naniesionymi liniami Pion i kątami w kolanach, licznik powtórzeń i prędkość w rogu.')}<figcaption>Dół przysiadu z liniami z eksportu wideo. Kąty z ujęcia skośnego są zniekształcone, dlatego nie wchodzą do oceny.</figcaption></figure>
+  </div>
+  <p class="fine credit">Nagranie: FitnessScape, <a href="https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm">„Squat – exercise demonstration video”</a>, Wikimedia Commons, licencja <a href="https://creativecommons.org/licenses/by/3.0/deed.pl">CC BY 3.0</a>. Zmiany: naniesione linie i liczby analizy Pion, kadr ze zrzutu ekranu aplikacji.</p>
 </section>
 
 <section class="block">

@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const [,, video, ex = 'Przysiad', out = '/tmp/shots', w = '1280', h = '860'] = process.argv;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
+  const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: Number(process.env.DPR || 1) });
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error' || /analysis took|frames[: ]/.test(m.text())) errs.push(m.type() + ': ' + m.text()); });
   p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));

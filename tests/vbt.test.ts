@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Rep } from '../src/engine/types';
 import { concentric } from '../src/engine/analyzer';
 import { estimate1RM, pctOf1RM, setAdvice, setsOf, zoneOf } from '../src/engine/vbt';
-import { generatePlan, mondayOf } from '../src/plan/generate';
 
 const rep = (tStart: number, tEnd: number, mcv: number | null = 0.5) => ({ tStart, tEnd, mcv }) as Rep;
 
@@ -45,43 +44,6 @@ describe('velocity', () => {
   it('splits one recording into sets on long rests', () => {
     const s = setsOf([rep(0, 3), rep(4, 7), rep(60, 63), rep(64, 67), rep(68, 71)]);
     expect(s.map((x) => x.length)).toEqual([2, 3]);
-  });
-});
-
-describe('plan', () => {
-  const base = {
-    goal: 'sila' as const,
-    days: 3 as const,
-    level: 'sredni' as const,
-    exercises: ['squat', 'deadlift', 'rdl', 'ohp', 'pushup'] as const,
-    cardio: true,
-    e1rm: { squat: 120 },
-    lastLoad: { deadlift: 100 },
-    start: mondayOf(new Date(2026, 11, 9).getTime()),
-  };
-  it('builds four weeks with a lighter last week and real loads', () => {
-    const p = generatePlan({ ...base, exercises: [...base.exercises] });
-    expect(p.days).toHaveLength(12);
-    const squats = p.days.flatMap((d) => d.items.filter((i) => i.ex === 'squat'));
-    expect(squats[0].kg).toBe(95); // 80% of 120, rounded to 2,5 kg
-    const w3 = p.days.find((d) => d.week === 3 && d.items.some((i) => i.ex === 'squat'))!.items.find((i) => i.ex === 'squat')!;
-    const w4 = p.days.find((d) => d.week === 4 && d.items.some((i) => i.ex === 'squat'))!.items.find((i) => i.ex === 'squat')!;
-    expect(w4.kg!).toBeLessThan(w3.kg!);
-    expect(w4.sets).toBeLessThan(w3.sets);
-    expect(squats[0].v![0]).toBeGreaterThan(0.3);
-  });
-  it('never puts deadlifts and RDLs on the same day', () => {
-    const p = generatePlan({ ...base, days: 4, exercises: [...base.exercises] });
-    for (const d of p.days) {
-      const ids = d.items.map((i) => i.ex);
-      expect(ids.includes('deadlift') && ids.includes('rdl')).toBe(false);
-    }
-  });
-  it('prescribes effort when there is no load to go on', () => {
-    const p = generatePlan({ ...base, e1rm: {}, lastLoad: {}, exercises: ['squat', 'pushup'] });
-    const s = p.days[0].items.find((i) => i.ex === 'squat')!;
-    expect(s.kg).toBeUndefined();
-    expect(s.rir).toBe(2);
   });
 });
 

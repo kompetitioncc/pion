@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../App';
-import { EXERCISE_LIST, EXERCISES } from '../../engine/exercises';
+import { EXERCISE_LIST, EXERCISES, PATTERNS, type Pattern } from '../../engine/exercises';
 import type { ExerciseId } from '../../engine/types';
 import type { Goal } from '../../engine/vbt';
-import { generatePlan, GOAL_NAME, LEVEL_NAME, mondayOf, sameDay, type Level, type PlanDay, type PlanItem, type TrainingPlan } from '../../plan/generate';
+import {
+  AUTOREG, generatePlan, GOAL_NAME, INTENSITY_NAME, LEVEL_NAME, mondayOf, REGION_NAME, sameDay, SOURCES,
+  type Level, type PlanDay, type PlanItem, type Region, type TrainingPlan,
+} from '../../plan/generate';
 import { setLoad } from '../../store/prefs';
 import { getCardio, getPlan, lastLoads, maxima, savePlan } from '../../store/training';
 import { Icon } from '../icons';
@@ -23,6 +26,8 @@ export function usePlan() {
   return p;
 }
 
+const restText = (s: number) => (s % 60 ? `${Math.floor(s / 60)},5 min` : `${s / 60} min`);
+
 /** One line of a plan day, e.g. "4 × 5 · 95 kg · 0,52–0,62 m/s". */
 export function itemText(i: PlanItem) {
   if (i.ex === 'cardio') return `${i.minutes} min`;
@@ -30,6 +35,7 @@ export function itemText(i: PlanItem) {
   if (i.kg) parts.push(kg(i.kg));
   else if (i.rir !== undefined) parts.push(`${i.rir} powt. w zapasie`);
   if (i.v) parts.push(`${f2(i.v[0])}–${f2(i.v[1])} m/s`);
+  if (i.rest) parts.push(`przerwa ${restText(i.rest)}`);
   return parts.join(' · ');
 }
 
@@ -49,7 +55,10 @@ function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; 
       <div className="day-h">
         <div>
           <div className="small muted">{dayName(d.date)}</div>
-          <h3>Dzień {d.day}{isToday ? ': dziś' : ''}</h3>
+          <h3>
+            Dzień {d.day}{isToday ? ': dziś' : ''}
+            {d.kind && <span className="day-kind">{d.kind}</span>}
+          </h3>
         </div>
       </div>
       <div className="lifts">
@@ -62,8 +71,12 @@ function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; 
                 {ok ? '✓' : ''}
               </span>
               <div className="lift-t">
-                <b>{i.ex === 'cardio' ? 'Cardio' : EXERCISES[i.ex].name}</b>
+                <b>
+                  {i.ex === 'cardio' ? 'Cardio' : EXERCISES[i.ex].name}
+                  {i.intensity && <span className={`int int-${i.intensity}`}>{INTENSITY_NAME[i.intensity]}</span>}
+                </b>
                 <span>{itemText(i)}</span>
+                {i.warmup && <span className="fine">{i.warmup}</span>}
                 {i.v && i.vlStop && <span className="fine">Koniec serii przy spadku prędkości o {Math.round(i.vlStop * 100)}%.</span>}
                 {i.note && <span className="fine">{i.note}</span>}
               </div>
@@ -84,9 +97,10 @@ function Form({ onMake }: { onMake: (g: Goal, days: 2 | 3 | 4 | 5, lvl: Level, e
   const [goal, setGoal] = useState<Goal>('sila');
   const [days, setDays] = useState<2 | 3 | 4 | 5>(3);
   const [lvl, setLvl] = useState<Level>('sredni');
-  const [ex, setEx] = useState<ExerciseId[]>(['squat', 'deadlift', 'ohp', 'pushup']);
+  const [ex, setEx] = useState<ExerciseId[]>(['squat', 'deadlift', 'bench', 'row', 'ohp', 'pullup']);
   const [cardio, setCardio] = useState(true);
   const toggle = (id: ExerciseId) => setEx((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const missing = (Object.keys(PATTERNS) as Pattern[]).filter((pat) => !ex.some((e) => EXERCISES[e].pattern === pat));
   return (
     <div className="panel form">
       <div className="field">
@@ -121,13 +135,28 @@ function Form({ onMake }: { onMake: (g: Goal, days: 2 | 3 | 4 | 5, lvl: Level, e
       </div>
       <div className="field">
         <span className="lab">Ćwiczenia</span>
-        <div className="chips">
-          {EXERCISE_LIST.map((e) => (
-            <button key={e.id} className={`chip toggle${ex.includes(e.id) ? ' on' : ''}`} aria-pressed={ex.includes(e.id)} onClick={() => toggle(e.id)}>
-              {e.name}
-            </button>
+        <div className="pick">
+          {(Object.keys(PATTERNS) as Pattern[]).map((pat) => (
+            <div className="pick-row" key={pat}>
+              <span className="pick-pat">{PATTERNS[pat]}</span>
+              <div className="chips">
+                {EXERCISE_LIST.filter((e) => e.pattern === pat).map((e) => (
+                  <button key={e.id} className={`chip toggle${ex.includes(e.id) ? ' on' : ''}`} aria-pressed={ex.includes(e.id)} onClick={() => toggle(e.id)}>
+                    {e.name}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
+        {missing.length > 0 && (
+          <p className="fine warn-t">
+            Bez ćwiczenia: {missing.map((m) => PATTERNS[m].toLowerCase()).join(', ')}.{' '}
+            {missing.some((m) => m === 'hpull' || m === 'vpull') && ex.some((e) => ['hpush', 'vpush'].includes(EXERCISES[e].pattern))
+              ? 'Plan z samym wypychaniem przeciąża przód barków: dodaj wiosłowanie albo podciąganie.'
+              : 'Plan obejmie tylko wybrane wzorce.'}
+          </p>
+        )}
       </div>
       <label className="check">
         <input type="checkbox" checked={cardio} onChange={(e) => setCardio(e.target.checked)} /> Dodaj cardio (bieg, rower, marsz)
@@ -250,9 +279,27 @@ export function Plan() {
                 <DayCard key={`${d.week}-${d.day}`} d={d} done={done} onStart={start} />
               ))}
           </div>
-          <p className="fine section">
-            Na rozgrzewkę 2–3 lżejsze serie. Jeśli pierwsze powtórzenie jest wolniejsze niż dolna granica prędkości, zmniejsz ciężar o 5%; jeśli szybsze niż górna, możesz dodać 2,5–5 kg. Serię kończ, gdy prędkość spadnie o podany procent.
-          </p>
+          <p className="fine section">{AUTOREG} Serię kończ, gdy prędkość spadnie o podany procent.</p>
+          {p.weekly && (
+            <p className="fine">
+              Trudne serie w zwykłym tygodniu:{' '}
+              {(Object.keys(p.weekly) as Region[]).filter((r) => p.weekly![r]).map((r) => `${REGION_NAME[r]} ${p.weekly![r]}`).join(', ')}.
+            </p>
+          )}
+          <details className="why section">
+            <summary>Dlaczego tak</summary>
+            <ul>
+              {SOURCES.map((x) => (
+                <li key={x.doi}>
+                  {x.text}{' '}
+                  <a href={`https://doi.org/${x.doi}`} target="_blank" rel="noreferrer">
+                    {x.ref}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="fine">Źródła wyszukane w PubMed. Plan nie zastępuje trenera ani fizjoterapeuty: ból w ruchu to sygnał, żeby przerwać i skonsultować.</p>
+          </details>
         </>
       )}
     </div>
