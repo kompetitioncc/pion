@@ -1,6 +1,7 @@
 // Streaming analyzer: feed it one pose per frame (live camera or offline video),
 // it smooths landmarks, tracks the movement, closes reps, grades rules and
 // finally returns a complete Analysis with velocity and power estimates.
+import { believable } from './ghostbody';
 import { EXERCISES, type ExerciseDef, type RuleDef } from './exercises';
 import { PoseFilter } from './filter';
 import { clamp, dist, j, jm, js, median, mid } from './geometry';
@@ -379,7 +380,8 @@ export class Analyzer {
         ? 'rest'
         : (dir > 0) === (this.ex.firstHalf === 'ecc') ? 'down' : 'up';
     let ghost: Pt[][] | null = null;
-    if (pose && this.ex.ghost?.views.includes(this.ctx.view) && f.p !== null) {
+    // live there is no whole set to steady the legs with: skip frames where the lower leg is not believable
+    if (pose && this.ex.ghost?.views.includes(this.ctx.view) && f.p !== null && (!this.ex.ghost.planted || believable(pose, this.ctx.side))) {
       ghost = this.ex.ghost.build(pose, this.ctx, clamp(f.p, 0, 1));
     }
     return {

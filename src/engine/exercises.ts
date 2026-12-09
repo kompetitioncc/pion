@@ -34,6 +34,8 @@ export interface RuleDef {
 export interface GhostDef {
   views: View[];
   build: (pose: Pose, ctx: Ctx, p: number) => Pt[][];
+  /** Built from the ankle up, feet planted: drawn on a steady lower body (src/engine/ghostbody.ts). */
+  planted?: boolean;
 }
 
 export interface ExerciseDef {
@@ -326,6 +328,7 @@ const squat: ExerciseDef = {
     eccTempo(0.8, 0.5, tt('zejście')),
   ],
   ghost: {
+    planted: true,
     views: ['side'],
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c), e = js(p, 'ear', c);
@@ -449,6 +452,7 @@ const rdl: ExerciseDef = {
     eccTempo(1.2, 0.7, 'opuszczanie'),
   ],
   ghost: {
+    planted: true,
     views: ['side'],
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
@@ -579,6 +583,7 @@ const deadlift: ExerciseDef = {
     eccTempo(0.9, 0.5, 'opuszczanie'),
   ],
   ghost: {
+    planted: true,
     views: ['side', 'oblique'],
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
@@ -992,6 +997,7 @@ const frontsquat: ExerciseDef = {
     },
   ],
   ghost: {
+    planted: true,
     views: ['side'],
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c), e = js(p, 'ear', c);

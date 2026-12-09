@@ -750,5 +750,6 @@ const UI: Record<string, string> = {
   "Nowe rekordy": "New records",
   "Nowy rekord": "New record",
   "powtarzalność (od 3 powt.)": "consistency (from 3 reps)",
+  "Wzorzec ukryty: na większości nagrania nie widać goleni i kostek (np. zasłania je talerz), więc nie da się go ustawić w dobrym miejscu.": "Reference pattern hidden: the shins and ankles are not visible for most of the video (a plate may cover them), so it cannot be placed correctly.",
 };
 export default UI;

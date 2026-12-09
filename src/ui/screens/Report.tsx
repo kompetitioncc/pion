@@ -5,7 +5,7 @@ import { median } from '../../engine/geometry';
 import type { Analysis, Rep, Status } from '../../engine/types';
 import { deleteSession, getSession, getVideo, type Session } from '../../store/db';
 import { Icon } from '../icons';
-import { ctxOf, drawOverlayAt } from '../overlay';
+import { ctxOf, drawOverlayAt, ghostShown } from '../overlay';
 import { fmtDate, scoreClass, useSessions } from './History';
 import { estimateRIR, freshVelocity, pctOf1RM, rirText, setAdvice, setsOf, zoneOf } from '../../engine/vbt';
 import { getGoal, maxima } from '../../store/training';
@@ -59,7 +59,8 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
   const [ghost, setGhost] = useState(true);
   const [labels, setLabels] = useState(true);
   const t0 = a.frames[0]?.t ?? 0, t1 = a.frames[a.frames.length - 1]?.t ?? 0;
-  const hasGhost = !!EXERCISES[a.exercise].ghost?.views.includes(a.view);
+  const hasGhost = ghostShown(a);
+  const ghostHidden = !hasGhost && !!EXERCISES[a.exercise].ghost?.views.includes(a.view);
 
   const draw = useCallback(
     (time: number) => {
@@ -198,6 +199,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
             {tt('Kąty')}</button>
         </div>
       </div>
+      {ghostHidden && <p className="fine" style={{ marginTop: 8 }}>{tt('Wzorzec ukryty: na większości nagrania nie widać goleni i kostek (np. zasłania je talerz), więc nie da się go ustawić w dobrym miejscu.')}</p>}
       {hasGhost && <p className="fine" style={{ marginTop: 8 }}>{tt('Niebieska linia to wzorzec: Twoje proporcje ciała ustawione w poprawnej pozycji dla tej samej fazy ruchu.')}</p>}
     </div>
   );

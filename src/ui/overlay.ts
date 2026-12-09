@@ -4,6 +4,7 @@ import { segsFor } from '../engine/analyzer';
 import { EXERCISES, type ExerciseDef } from '../engine/exercises';
 import { LM } from '../engine/geometry';
 import type { Analysis, Ctx, Pose, Pt, Seg, Status } from '../engine/types';
+import { ghostPose, steadyBody, type SteadyBody } from '../engine/ghostbody';
 
 export const OV = {
   neutral: '#ffffff',
@@ -127,15 +128,36 @@ export function ctxOf(an: Analysis): Ctx {
   return { view: an.view, side: an.side, facing: an.facing, legLen };
 }
 
+const steadyCache = new WeakMap<Analysis, SteadyBody | null>();
+const steadyOf = (an: Analysis) => {
+  if (!steadyCache.has(an)) steadyCache.set(an, steadyBody(an.frames, an.side));
+  return steadyCache.get(an)!;
+};
+
+/** Whether the reference pattern can be drawn for this analysis at all. */
+export function ghostShown(an: Analysis): boolean {
+  const g = EXERCISES[an.exercise].ghost;
+  return !!g && g.views.includes(an.view) && (!g.planted || steadyOf(an) !== null);
+}
+
+function ghostAt(an: Analysis, pose: Pose, ctx: Ctx, p: number | null): Pt[][] | null {
+  const g = EXERCISES[an.exercise].ghost;
+  if (!g || !g.views.includes(an.view) || p === null) return null;
+  let src = pose;
+  if (g.planted) {
+    const b = steadyOf(an);
+    if (!b) return null;
+    src = ghostPose(pose, an.side, b);
+  }
+  return g.build(src, ctx, Math.min(1, Math.max(0, p)));
+}
+
 export function drawOverlay(g: CanvasRenderingContext2D, an: Analysis, i: number, o: DrawOpts = {}) {
   const f = an.frames[i];
   if (!f?.pose) return;
   const ex = EXERCISES[an.exercise];
   const ctx = ctxOf(an);
-  const ghost =
-    ex.ghost && ex.ghost.views.includes(an.view) && f.p !== null
-      ? ex.ghost.build(f.pose, ctx, Math.min(1, Math.max(0, f.p)))
-      : null;
+  const ghost = ghostAt(an, f.pose, ctx, f.p);
   drawPose(g, f.pose, ex, ctx, segsAt(an, i), ghost, o);
 }
 
@@ -178,7 +200,6 @@ export function drawOverlayAt(g: CanvasRenderingContext2D, an: Analysis, t: numb
   const p = A.p !== null && B.p !== null ? A.p + (B.p - A.p) * u : A.p ?? B.p;
   const ex = EXERCISES[an.exercise];
   const ctx = ctxOf(an);
-  const ghost =
-    ex.ghost && ex.ghost.views.includes(an.view) && p !== null ? ex.ghost.build(pose, ctx, Math.min(1, Math.max(0, p))) : null;
+  const ghost = ghostAt(an, pose, ctx, p);
   drawPose(g, pose, ex, ctx, segsAt(an, i), ghost, o);
 }
