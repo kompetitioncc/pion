@@ -51,7 +51,7 @@ ${SITE ? `<link rel="canonical" href="${abs(path)}">\n<meta property="og:url" co
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><line x1="16" y1="2" x2="16" y2="15" stroke="currentColor" stroke-width="2.2"/><path d="M16 14 L23 22 A8 8 0 1 1 9 22 Z" fill="currentColor"/></svg>Pion</a>
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.7" width="29" height="2.6" rx="1.3" fill="currentColor"/><rect x="4" y="8" width="4.4" height="16" rx="1.4" fill="currentColor"/><rect x="23.6" y="8" width="4.4" height="16" rx="1.4" fill="currentColor"/><path d="M14.9 2.8h2.2v2.4h-2.2zM14.9 6.8h2.2v2.4h-2.2zM14.9 10.8h2.2v2.4h-2.2zM14.9 14.8h2.2v2.4h-2.2zM14.9 18.8h2.2v2.4h-2.2zM14.9 22.8h2.2v2.4h-2.2zM14.9 26.8h2.2v2.4h-2.2z" fill="currentColor"/></svg>Pion</a>
   <nav><a href="./#cwiczenia">Ćwiczenia</a><a href="./#weryfikacja">Dokładność</a><a href="./#cennik">Cennik</a></nav>
   <a class="btn primary" href="app/">Otwórz aplikację</a>
 </header>

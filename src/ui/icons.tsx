@@ -1,10 +1,13 @@
-// Line icons drawn for Pion (24px grid, 2px stroke). The mark is a plumb bob.
+// Line icons drawn for Pion (24px grid, 2px stroke). The mark is a barbell on a dashed plumb line.
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
+/** A barbell crossed by a dashed plumb line: the bar path should stay vertical over the midfoot. */
 export const Mark = ({ size = 32 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <line x1="16" y1="2" x2="16" y2="15" stroke="currentColor" strokeWidth="2.2" />
-    <path d="M16 14 L23 22 A8 8 0 1 1 9 22 Z" fill="currentColor" />
+    <rect x="1.5" y="14.7" width="29" height="2.6" rx="1.3" fill="currentColor"/>
+    <rect x="4" y="8" width="4.4" height="16" rx="1.4" fill="currentColor"/>
+    <rect x="23.6" y="8" width="4.4" height="16" rx="1.4" fill="currentColor"/>
+    <path d="M14.9 2.8h2.2v2.4h-2.2zM14.9 6.8h2.2v2.4h-2.2zM14.9 10.8h2.2v2.4h-2.2zM14.9 14.8h2.2v2.4h-2.2zM14.9 18.8h2.2v2.4h-2.2zM14.9 22.8h2.2v2.4h-2.2zM14.9 26.8h2.2v2.4h-2.2z" fill="currentColor"/>
   </svg>
 );
 
