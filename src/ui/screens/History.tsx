@@ -49,7 +49,7 @@ export function SessionList({ limit, rows: given }: { limit?: number; rows?: Ses
             <div>
               <div className="t">
                 {EXERCISES[r.exercise].name}
-                {r.sample && <span className="tag">Przykład</span>}
+                {r.sample && <span className="tag">przykład</span>}
               </div>
               <div className="s">
                 {fmtDate(r.createdAt)}, {r.reps} powt.{r.loadKg && EXERCISES[r.exercise].usesLoad ? `, ${r.loadKg} kg` : ''}

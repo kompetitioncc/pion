@@ -79,9 +79,13 @@ export function fillSkipped(raw: { t: number; pose: Pose | null; skipped?: boole
   }
 }
 
-/** Samples per second for a clip of this length: every frame of a normal set, fewer for long clips. */
+/**
+ * Samples per second. 15 is enough: measured on four real clips against 30 fps, the same reps and
+ * verdicts and mean velocity within 4% (velocity is interpolated between frames, see concentric()),
+ * for 25–40% less analysis time. Only very long clips go lower.
+ */
 export function fpsFor(duration: number) {
-  return duration > 90 ? 15 : duration > 45 ? 24 : 30;
+  return duration > 120 ? 12 : 15;
 }
 
 export async function processVideo(
@@ -94,11 +98,13 @@ export async function processVideo(
 ): Promise<{ analysis: Analysis; thumbs: string[]; source: SourceKind }> {
   const v = await openVideo(url);
   const small = document.createElement('canvas');
-  const det = await loadDetector('full', (got, total) => onProgress({ stage: 'model', done: got, total }, small));
+  // developer knobs for benchmarking: ?frames=webcodecs|playback|seek&skip=0&model=lite|full&fps=N
+  const q = new URLSearchParams(location.search);
+  const det = await loadDetector(q.get('model') === 'lite' ? 'lite' : 'full', (got, total) => onProgress({ stage: 'model', done: got, total }, small));
   const dur = v.duration;
   if (!Number.isFinite(dur) || dur <= 0) throw new Error('Nie udało się odczytać długości nagrania.');
   if (dur > 180) throw new Error('Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.');
-  const fps = fpsFor(dur);
+  const fps = Number(q.get('fps')) || fpsFor(dur);
   const total = Math.max(1, Math.floor(dur * fps));
   const w = v.videoWidth, h = v.videoHeight;
   // the model works at 256 px internally: a 640 px frame is plenty and cheap to upload
@@ -111,8 +117,6 @@ export async function processVideo(
   let live: Analyzer | null = null;
   let detectMs = 0;
   let skippedN = 0;
-  // developer knobs for benchmarking: ?frames=webcodecs|playback|seek&skip=0
-  const q = new URLSearchParams(location.search);
   const only = q.get('frames') as SourceKind | null;
   const skipOn = q.get('skip') !== '0';
   // motion gate: a tiny grey copy of each frame; while it barely differs from the last frame the model saw

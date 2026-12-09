@@ -97,7 +97,20 @@ const eccTempo = (g: number, w: number, what: string): RuleDef => ({
 });
 
 /** Turn a list of [p, ...angles] keyframes into angles for progress p. */
-function key(frames: number[][], p: number): number[] {
+/**
+ * Reference pattern keyframes, [progress, shin, thigh, trunk(, neck)] in degrees from vertical toward
+ * the facing direction. The ghost on the video is these angles on the athlete's own segment lengths;
+ * tests/pattern.test.ts checks that a body moving exactly along them passes every rule of its lift.
+ */
+export const GHOST_KEYS = {
+  squat: [[0, 0, 0, 4, 8], [0.5, 22, -55, 24, 30], [1, 36, -100, 42, 48]],
+  // bottom: shins near vertical, hips pushed back, trunk ~70° (hamstrings, not the knees, limit the range)
+  rdl: [[0, 2, -2, 2], [1, 10, -32, 72]],
+  // progress 0 = bar on the floor, 1 = standing tall
+  deadlift: [[0, 14, -64, 58], [0.45, 4, -38, 46], [1, 2, -2, 2]],
+} satisfies Record<string, number[][]>;
+
+export function key(frames: number[][], p: number): number[] {
   const q = clamp(p, 0, 1);
   for (let i = 1; i < frames.length; i++) {
     if (q <= frames[i][0]) {
@@ -110,6 +123,16 @@ function key(frames: number[][], p: number): number[] {
 }
 
 /** Build a joint chain from an anchor using the athlete's own segment lengths. */
+/**
+ * Straight-arm angle (from vertical, toward facing) that puts the hands over the midfoot: in a hinge the
+ * lats pull the bar back against the legs, so the arms tilt back as far as needed, never past 35°.
+ */
+export function armOver(shoulderX: number, targetX: number, armLen: number, facing: 1 | -1): number {
+  const dx = ((targetX - shoulderX) * facing) / (armLen || 1);
+  const back = Math.asin(Math.max(-1, Math.min(1, dx))) * (180 / Math.PI);
+  return 180 - Math.max(-35, Math.min(35, back));
+}
+
 function chain(anchor: Pt, lens: number[], thetas: number[], facing: 1 | -1): Pt[] {
   const out = [anchor];
   let cur = anchor;
@@ -285,7 +308,7 @@ const squat: ExerciseDef = {
     views: ['side'],
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c), e = js(p, 'ear', c);
-      const th = key([[0, 0, 0, 4, 8], [0.5, 22, -55, 24, 30], [1, 36, -100, 42, 48]], prog);
+      const th = key(GHOST_KEYS.squat, prog);
       return [chain(a, [dist(a, k), dist(k, h), dist(h, s), dist(s, e)], th, c.facing), [a, js(p, 'foot', c)]];
     },
   },
@@ -408,11 +431,13 @@ const rdl: ExerciseDef = {
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
       const el = js(p, 'elbow', c), w = js(p, 'wrist', c), e = js(p, 'ear', c);
-      const th = key([[0, 2, -2, 2], [1, 12, -14, 80]], prog);
+      const th = key(GHOST_KEYS.rdl, prog);
       const legs = chain(a, [dist(a, k), dist(k, h), dist(h, s)], th, c.facing);
       const sh = legs[3];
       const head = polar(sh, th[2] + 4, dist(s, e), c.facing);
-      const arm = chain(sh, [dist(s, el), dist(el, w)], [180, 180], c.facing);
+      const up = dist(s, el), fore = dist(el, w);
+      const tilt = armOver(sh.x, midfoot(p, c).x, up + fore, c.facing);
+      const arm = chain(sh, [up, fore], [tilt, tilt], c.facing);
       return [legs, [sh, head], arm, [a, js(p, 'foot', c)]];
     },
   },
@@ -535,11 +560,13 @@ const deadlift: ExerciseDef = {
     build: (p, c, prog) => {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
       const el = js(p, 'elbow', c), w = js(p, 'wrist', c), e = js(p, 'ear', c);
-      const th = key([[0, 14, -64, 58], [0.45, 4, -38, 46], [1, 2, -2, 2]], prog);
+      const th = key(GHOST_KEYS.deadlift, prog);
       const legs = chain(a, [dist(a, k), dist(k, h), dist(h, s)], th, c.facing);
       const sh = legs[3];
       const head = polar(sh, th[2] + 4, dist(s, e), c.facing);
-      const arm = chain(sh, [dist(s, el), dist(el, w)], [180, 180], c.facing);
+      const up = dist(s, el), fore = dist(el, w);
+      const tilt = armOver(sh.x, midfoot(p, c).x, up + fore, c.facing);
+      const arm = chain(sh, [up, fore], [tilt, tilt], c.facing);
       return [legs, [sh, head], arm, [a, js(p, 'foot', c)]];
     },
   },

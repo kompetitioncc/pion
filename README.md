@@ -37,6 +37,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # testy silnika (syntetyczne sylwetki) i API płatności
 npm run build      # dist/
+npm run build:site # dist-site/: strona sprzedażowa, regulamin, polityka prywatności + aplikacja w app/
+npm run site:shots # zrzuty do site/img z przykładowej analizy (wymaga `npm run preview`)
 ```
 
 Bez `VITE_API_URL` płatności działają w trybie podglądu: przycisk „Wypróbuj 7 dni” włącza Pro lokalnie. Zobacz `.env.example`.
@@ -54,6 +56,8 @@ src/billing/     subskrypcja: Stripe (web), App Store i Google Play przez Revenu
 src/store/       IndexedDB (historia), localStorage (ustawienia)
 server/          Cloudflare Worker: Stripe Checkout, licencja, portal klienta, przywracanie zakupu, Strava OAuth
 ios/, android/   projekty Capacitor
+src/legal/       regulamin i polityka prywatności (jeden tekst dla aplikacji i strony)
+scripts/, site/  generator strony sprzedażowej (z tych samych danych co aplikacja) i jej CSS
 e2e/             testy w przeglądarce na prawdziwych nagraniach (Playwright)
 public/models    modele MediaPipe (lite: kamera na żywo, full: analiza nagrań)
 ```
@@ -63,11 +67,11 @@ public/models    modele MediaPipe (lite: kamera na żywo, full: analiza nagrań)
 - **Powtórzenie**: sygnał główny ćwiczenia (np. wysokość bioder dla przysiadu, kąt biodra dla RDL) zamieniany na postęp 0→1 między pozycją startową a punktem zwrotnym. Histereza wejścia i wyjścia plus wykrywanie bezruchu wyznaczają start, pauzę i koniec. Ruch poniżej progu zakresu liczy się jako niepełne powtórzenie.
 - **Ujęcie** (bok, przód, skos) z proporcji szerokości barków do długości tułowia; strona bliżej kamery z widoczności punktów.
 - **Skala**: odległość biodro–kostka to ok. 0,47 wzrostu, więc cm/px = 0,47 × wzrost / max(biodro–kostka w px).
-- **Prędkość**: zakres ruchu punktu obciążenia w fazie koncentrycznej / czas tej fazy. **Moc** = (obciążenie + udział masy ciała) × g × prędkość. **Spadek prędkości** = (najszybsze z pierwszych dwóch − ostatnie) / najszybsze.
-- **Wzorzec**: łańcuch stawów z długościami segmentów użytkownika i kątami docelowymi interpolowanymi po postępie ruchu.
+- **Prędkość**: średnia prędkość fazy koncentrycznej. Czas fazy liczymy z interpolowanych przejść przez 10% i 90% zakresu, rozciągniętych na całą fazę modelem krzywej S (`concentric()` w analyzer.ts), więc wynik nie zależy od liczby klatek: przy 15, 24 i 30 kl./s różnica mieści się w 3% (testy), na prawdziwych nagraniach 1–4%. **Moc** = (obciążenie + udział masy ciała) × g × prędkość. **Spadek prędkości** = (najszybsze z pierwszych dwóch − ostatnie) / najszybsze.
+- **Wzorzec**: łańcuch stawów z długościami segmentów użytkownika i kątami docelowymi (`GHOST_KEYS`) interpolowanymi po postępie ruchu; w zawiasach ręce ze sztangą ustawiane nad śródstopiem. `tests/pattern.test.ts` sprawdza, że sylwetka idąca dokładnie po wzorcu (także z szumem punktów) przechodzi wszystkie reguły swojego ćwiczenia.
 - **Strefy i 1RM**: dla każdego boju minimalna prędkość przy maksimum (MVT, np. przysiad 0,30 m/s, martwy ciąg 0,15 m/s) i typowe nachylenie profilu obciążenie–prędkość. Przy 2+ nagraniach z ciężarami różniącymi się o 10% liczymy regresję i 1RM z przecięcia z MVT; z jednej serii szacunek jest grubszy i aplikacja to mówi.
 - **Serie**: przerwa dłuższa niż 25 s między powtórzeniami zaczyna nową serię.
-- **Szybkość analizy**: klatki dekodowane przez WebCodecs (bez przewijania wideo), próbkowanie 30/24/15 kl./s zależnie od długości, a klatki prawie identyczne z poprzednią (porównanie miniatur 24 px) są pomijane i interpolowane. Na nagraniu 50 s: 257 s → 118 s w przeglądarce bez GPU; z GPU (telefon, laptop) detekcja jest kilka razy szybsza.
+- **Szybkość analizy**: klatki dekodowane przez WebCodecs (bez przewijania wideo), próbkowanie 15 kl./s (12 dla nagrań ponad 2 min); pomiar na czterech nagraniach względem 30 kl./s: te same powtórzenia i werdykty, prędkość w granicach 4%, czas krótszy o 25–40%. Model „lite” był szybszy o 30–40%, ale zmieniał werdykty, więc zostaje „full”. Pokrętła do testów: `?fps=`, `?model=lite`, `?skip=0`, a klatki prawie identyczne z poprzednią (porównanie miniatur 24 px) są pomijane i interpolowane. Na nagraniu 50 s: 257 s → 118 s → 88 s w przeglądarce bez GPU; z GPU (telefon, laptop) detekcja jest kilka razy szybsza.
 - **Wiarygodność**: rozrzut długości uda i goleni między klatkami oraz widoczność biodra, kolana i kostki. Gdy model gubi nogi, nie liczymy powtórzeń. Reguła pięt wymaga, by kostka unosiła się razem z piętą, i błędu w co najmniej dwóch powtórzeniach: pojedyncze skoki punktów stóp to szum.
 
 Ograniczenia, o których aplikacja mówi użytkownikowi: obraz jest 2D, więc wartości w cm, m/s i W to szacunki; reguły zależne od ujęcia nie są oceniane z niewłaściwej strony.

@@ -15,6 +15,41 @@ const NEAR = 0.02;
 const STILL = 0.12;
 const STATUS_VALUE: Record<Status, number> = { good: 1, warn: 0.6, bad: 0.15 };
 const RANK: Record<Status, number> = { good: 0, warn: 1, bad: 2 };
+/**
+ * Range and mean concentric velocity of one lift from height samples (m, up positive).
+ * Frame-rate independent: the 10% and 90% crossings of the range are interpolated between frames, and
+ * the full phase is extended from them on a smooth S-curve (position = (1 - cos πt/T) / 2, the shape of a
+ * lift that accelerates off the bottom and slows into lockout), for which those crossings sit 59% of the
+ * phase apart. Pauses at the bottom or top and the exact frames that were sampled don't move the result.
+ */
+export function concentric(s: { t: number; h: number }[]): { rom: number; mcv: number } | null {
+  if (s.length < 4) return null;
+  let lo = 0;
+  for (let i = 1; i < s.length; i++) if (s[i].h < s[lo].h) lo = i;
+  let hi = lo;
+  for (let i = lo + 1; i < s.length; i++) if (s[i].h > s[hi].h) hi = i;
+  const rom = s[hi].h - s[lo].h;
+  if (hi === lo || rom <= 0) return null;
+  // too few samples for crossings (a fast bounce at a low frame rate): bottom-to-top average
+  const direct = () => ({ rom, mcv: rom / (s[hi].t - s[lo].t) });
+  if (hi - lo < 3) return direct();
+  const cross = (level: number): number | null => {
+    for (let i = lo + 1; i <= hi; i++) {
+      if (s[i].h >= level) {
+        const p = s[i - 1], q = s[i];
+        return p.t + ((level - p.h) / (q.h - p.h || 1)) * (q.t - p.t);
+      }
+    }
+    return null;
+  };
+  const t10 = cross(s[lo].h + 0.1 * rom), t90 = cross(s[lo].h + 0.9 * rom);
+  if (t10 === null || t90 === null || t90 <= t10) return direct();
+  const T = (t90 - t10) / S_CURVE_10_90;
+  return { rom, mcv: rom / T };
+}
+/** Share of an S-curve lift between its 10% and 90% points: (acos(-0.8) - acos(0.8)) / π. */
+const S_CURVE_10_90 = (Math.acos(-0.8) - Math.acos(0.8)) / Math.PI;
+
 /** Weighted rep score from its rule results; informational rules don't count. */
 export function scoreOf(ex: ExerciseDef, rules: RuleResult[]): number {
   const def = (id: string) => ex.rules.find((r) => r.id === id);
@@ -415,27 +450,24 @@ function summarize(
   if (cmPerPx) {
     const mass = (ex.usesLoad ? profile.loadKg : 0) + ex.bodyShare * profile.massKg;
     for (const r of reps) {
-      // concentric window in frames
+      // concentric half of the rep, a couple of frames past the turning point on its side
       let a: number, b: number;
       if (ex.firstHalf === 'ecc') {
-        a = indexAt(frames, r.tEnd - r.con);
+        a = Math.max(r.start, r.turn - 2);
         b = r.end;
       } else {
         a = r.start;
-        b = indexAt(frames, r.tStart + r.con);
+        b = Math.min(r.end, r.turn + 2);
       }
       const ys: { t: number; y: number }[] = [];
       for (let i = a; i <= b; i++) {
         const pose = frames[i].pose;
         if (pose) ys.push({ t: frames[i].t, y: (ex.load(pose, ctx).y * cmPerPx) / 100 });
       }
-      if (ys.length < 3) continue;
-      const yv = ys.map((q) => q.y);
-      const rom = Math.max(...yv) - Math.min(...yv);
-      const dur = ys[ys.length - 1].t - ys[0].t;
-      if (dur <= 0) continue;
-      r.romCm = rom * 100;
-      r.mcv = rom / dur;
+      const cv = concentric(ys.map((q) => ({ t: q.t, h: -q.y })));
+      if (!cv) continue;
+      r.romCm = cv.rom * 100;
+      r.mcv = cv.mcv;
       let peak = 0;
       for (let i = 2; i < ys.length - 2; i++) {
         const v = Math.abs((ys[i + 2].y - ys[i - 2].y) / (ys[i + 2].t - ys[i - 2].t || 1));
@@ -497,7 +529,7 @@ function summarize(
   } else if (ctx.view === 'oblique') {
     warnings.push('Ujęcie pod kątem: wartości kątów są przybliżone.');
   }
-  if (fps > 0 && fps < 18) warnings.push(`Niska liczba klatek (${Math.round(fps)}/s): tempo i prędkość są mniej dokładne.`);
+  if (fps > 0 && fps < 10) warnings.push(`Niska liczba klatek (${Math.round(fps)}/s): tempo i prędkość są mniej dokładne.`);
   if (!reps.length) warnings.push('Nie wykryto pełnych powtórzeń. Sprawdź, czy wybrane ćwiczenie zgadza się z nagraniem i czy widać całe ciało.');
   if (partials) warnings.push(`Pominięto ${partials} ${partials === 1 ? 'niepełne powtórzenie' : 'niepełne powtórzenia'} (za mały zakres ruchu).`);
 
@@ -531,8 +563,3 @@ function summarize(
   };
 }
 
-function indexAt(frames: FrameRec[], t: number): number {
-  let best = 0;
-  for (let i = 0; i < frames.length; i++) if (Math.abs(frames[i].t - t) < Math.abs(frames[best].t - t)) best = i;
-  return best;
-}

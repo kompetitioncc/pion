@@ -21,8 +21,8 @@ export function Home() {
           <p className="lede">Wybierz ćwiczenie, nagraj serię telefonem i sprawdź technikę każdego powtórzenia.</p>
         </div>
         {!plan.active && (
-          <button className="btn" onClick={() => go({ name: 'account' })}>
-            {left > 0 ? `Plan darmowy: ${left} z ${FREE_PER_WEEK} analiz w tym tygodniu` : 'Limit darmowych analiz wykorzystany'}
+          <button className="quota" onClick={() => go({ name: 'account' })}>
+            {left > 0 ? `Zostały ${left} z ${FREE_PER_WEEK} darmowych analiz w tym tygodniu` : 'Darmowe analizy na ten tydzień wykorzystane'}
           </button>
         )}
       </div>
@@ -63,18 +63,14 @@ export function Home() {
             <div>
               <h3>{e.name}</h3>
               <p>{e.short}</p>
-              <div className="chips">
-                {e.views.map((v) => (
-                  <span key={v} className="chip">
-                    {VIEW[v]}
-                  </span>
-                ))}
+              <p className="card-meta">
+                Kamera {e.views.map((v) => VIEW[v]).join(' lub ')}
                 {!e.free && !plan.active && (
-                  <span className="chip pro">
+                  <span className="pro-mark">
                     <Icon.lock /> Pro
                   </span>
                 )}
-              </div>
+              </p>
             </div>
           </button>
         ))}

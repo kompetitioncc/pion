@@ -5,6 +5,7 @@
 // Apple and Google require their own billing for digital subscriptions inside the
 // apps, so native builds never show the web checkout.
 import { Capacitor } from '@capacitor/core';
+import { PRICE } from './plans';
 
 export interface Plan {
   active: boolean;
@@ -24,7 +25,7 @@ export interface Billing {
 }
 
 export const FREE: Plan = { active: false, trial: false, renews: null, willRenew: false, source: 'none' };
-export const PRICE_FALLBACK = '29,99 zł';
+export const PRICE_FALLBACK = PRICE;
 const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const LIC = 'pion.license';
 const CACHE = 'pion.plan';

@@ -1,27 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../App';
 import { PRICE_FALLBACK } from '../../billing/billing';
+import { PLAN_ROWS } from '../../billing/plans';
 import { clearSessions } from '../../store/db';
 import { clearPrefs, FREE_PER_WEEK, getKeepVideo, getProfile, getVoice, setKeepVideo, setProfile, setVoice, usesThisWeek } from '../../store/prefs';
 import { clearTraining } from '../../store/training';
 import { Mark } from '../icons';
 import { StravaPanel } from './StravaPanel';
 
-const LEGAL = { terms: 'https://pion.app/regulamin', privacy: 'https://pion.app/prywatnosc' };
+const LEGAL = { terms: '#regulamin', privacy: '#prywatnosc' };
 
-const ROWS: [string, string, string][] = [
-  ['Przysiad i pompka', 'tak', 'tak'],
-  ['Martwy ciąg, martwy ciąg rumuński, wyciskanie nad głowę, wykrok', 'nie', 'tak'],
-  ['Analizy', `${FREE_PER_WEEK} na tydzień`, 'bez limitu'],
-  ['Szkielet, kąty i wzorzec ruchu na Twoim wideo', 'tak', 'tak'],
-  ['Wideo z liniami do udostępnienia', 'tak', 'tak'],
-  ['Prędkość (m/s), moc (W), tor ruchu w cm', 'nie', 'tak'],
-  ['Strefy prędkości, spadek prędkości, szacowane maksimum', 'nie', 'tak'],
-  ['Plan treningowy', '1. tydzień', '4 tygodnie'],
-  ['Strava: wysyłanie treningów, import cardio', 'tak', 'tak'],
-  ['Raport PDF', 'nie', 'tak'],
-  ['Historia', '5 ostatnich', 'pełna'],
-];
+const ROWS = PLAN_ROWS;
 
 function usePrice() {
   const { billing } = useApp();
@@ -134,7 +123,7 @@ export function Paywall({ reason, onClose }: { reason: string; onClose: () => vo
             {restoring ? 'Wyślij link' : 'Przywróć zakup'}
           </button>
           <span className="small">
-            <a href={LEGAL.terms} target="_blank" rel="noreferrer">Regulamin</a> i <a href={LEGAL.privacy} target="_blank" rel="noreferrer">prywatność</a>
+            <a href={LEGAL.terms}>Regulamin</a> i <a href={LEGAL.privacy}>prywatność</a>
           </span>
         </div>
         {billing.kind === 'demo' && <p className="fine" style={{ marginTop: 10 }}>Wersja podglądowa: płatności nie są podłączone, przycisk włącza Pro lokalnie na 7 dni.</p>}
@@ -293,8 +282,8 @@ export function Account() {
             </div>
           )}
           <p className="fine">
-            Pion to narzędzie treningowe, nie wyrób medyczny. <a href={LEGAL.terms} target="_blank" rel="noreferrer">Regulamin</a>,{' '}
-            <a href={LEGAL.privacy} target="_blank" rel="noreferrer">polityka prywatności</a>.
+            Pion to narzędzie treningowe, nie wyrób medyczny. <a href={LEGAL.terms}>Regulamin</a>,{' '}
+            <a href={LEGAL.privacy}>polityka prywatności</a>.
           </p>
         </div>
       </div>

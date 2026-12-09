@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rep } from '../src/engine/types';
+import { concentric } from '../src/engine/analyzer';
 import { estimate1RM, pctOf1RM, setAdvice, setsOf, zoneOf } from '../src/engine/vbt';
 import { generatePlan, mondayOf } from '../src/plan/generate';
 
@@ -81,5 +82,29 @@ describe('plan', () => {
     const s = p.days[0].items.find((i) => i.ex === 'squat')!;
     expect(s.kg).toBeUndefined();
     expect(s.rir).toBe(2);
+  });
+});
+
+describe('concentric velocity', () => {
+  // one lift: 0.5 s pause at the bottom, 0.9 s up over 0.45 m, then 0.4 s standing
+  const lift = (fps: number, offset = 0) => {
+    const out: { t: number; h: number }[] = [];
+    for (let t = offset / fps; t < 1.8; t += 1 / fps) {
+      const u = Math.min(1, Math.max(0, (t - 0.5) / 0.9));
+      out.push({ t, h: (0.45 * (1 - Math.cos(Math.PI * u))) / 2 });
+    }
+    return out;
+  };
+  it('measures range and mean velocity the same at 15, 24 and 30 fps', () => {
+    for (const fps of [15, 24, 30]) {
+      for (const off of [0, 0.3, 0.7]) {
+        const v = concentric(lift(fps, off))!;
+        expect(v.rom).toBeCloseTo(0.45, 2);
+        expect(Math.abs(v.mcv - 0.5) / 0.5).toBeLessThan(0.03); // 0.45 m / 0.9 s
+      }
+    }
+  });
+  it('ignores the pause at the bottom', () => {
+    expect(concentric(lift(30))!.mcv).toBeGreaterThan(0.48);
   });
 });

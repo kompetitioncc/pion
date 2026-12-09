@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "cap:sync": "npm run build && npx cap sync",
-    "build:preview": "tsc && VITE_MODEL_B64=1 vite build --outDir dist-preview && node scripts/b64-models.cjs dist-preview"
+    "build:preview": "tsc && VITE_MODEL_B64=1 vite build --outDir dist-preview && node scripts/b64-models.cjs dist-preview",
+    "build:site": "vite build && vite-node scripts/build-site.ts",
+    "site:shots": "node e2e/site-shots.cjs site/img"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

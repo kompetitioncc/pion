@@ -427,7 +427,7 @@ export function Report({ id }: { id: string }) {
         <div>
           <h1>
             {ex.name}
-            {s.sample && <span className="tag">Przykład</span>}
+            {s.sample && <span className="tag">przykład</span>}
           </h1>
           <p className="lede">
             {fmtDate(s.createdAt)}
@@ -690,7 +690,7 @@ export function Report({ id }: { id: string }) {
               </>
             ) : (
               <button className="btn" onClick={() => paywall('Prędkość powtórzeń jest w planie Pro.')}>
-                <Icon.lock /> Odblokuj prędkość i moc
+                <Icon.lock /> Prędkość i moc każdego powtórzenia: Pro
               </button>
             )}
           </div>
@@ -701,7 +701,7 @@ export function Report({ id }: { id: string }) {
                 <Path a={a} sel={sel} />
               ) : (
                 <button className="btn" onClick={() => paywall('Tor ruchu w centymetrach jest w planie Pro.')}>
-                  <Icon.lock /> Odblokuj tor ruchu
+                  <Icon.lock /> Tor sztangi w centymetrach: Pro
                 </button>
               )
             ) : (

@@ -13,7 +13,9 @@ Plan darmowy: przysiad i pompka, 3 analizy na tydzień, szkielet, kąty i wzorze
 ## 1. Przed startem
 
 - [ ] Sprawdź dostępność nazwy „Pion” w EUIPO i w obu sklepach; zarejestruj domenę (w kodzie: `pion.app`, zmień w `src/ui/screens/Account.tsx`, stała `LEGAL`).
-- [ ] Regulamin i polityka prywatności pod tymi adresami. Kluczowe zapisy: przetwarzanie obrazu tylko na urządzeniu; płatności przez Apple, Google lub Stripe; automatyczne odnowienie; odstąpienie od umowy dla treści cyfrowych (zgoda na natychmiastowe wykonanie, konsument UE); aplikacja nie jest wyrobem medycznym. Daj do przejrzenia prawnikowi.
+- [ ] Dane sprzedawcy w `.env` (`VITE_OPERATOR_NAME`, `VITE_OPERATOR_ADDRESS`, `VITE_OPERATOR_NIP`, `VITE_OPERATOR_EMAIL`). Regulamin i polityka prywatności (`src/legal/docs.ts`) są wbudowane w aplikację (`#regulamin`, `#prywatnosc`) i w stronę (`regulamin.html`, `prywatnosc.html`). Bez tych danych dokumenty mają dopisek „wersja podglądowa”, a build produkcyjny z włączonymi płatnościami kończy się błędem.
+- [ ] Prawnik: sprawdź oba dokumenty, w szczególności odstąpienie od umowy dla treści cyfrowych (zgoda na natychmiastowe wykonanie), reklamacje, automatyczne odnowienie, listę odbiorców danych (Stripe, Resend, RevenueCat, Strava, Cloudflare) i zapis, że aplikacja nie jest wyrobem medycznym. Po zmianie podbij `LEGAL_VERSION`.
+- [ ] Strona sprzedażowa: `npm run build:site`, wgraj `dist-site/` (np. Cloudflare Pages). Linki do sklepów pojawią się po ustawieniu `SITE_APPSTORE_URL` i `SITE_PLAY_URL`. Zrzuty pochodzą z przykładowej analizy (`npm run site:shots`); nagrania prawdziwych osób tylko za ich pisemną zgodą.
 - [ ] Ikony i ekrany startowe: `npx @capacitor/assets generate` z `public/icon-512.png` (1024 px do App Store).
 
 ## 2. Web (Stripe)

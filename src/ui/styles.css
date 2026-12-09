@@ -85,14 +85,16 @@ a{color:var(--plate)}
 .card .fig-box{height:120px;background:var(--bg);border-radius:10px}
 .card h3{font-size:24px}
 .card p{font-size:15px;color:var(--muted);margin-top:4px}
+.card p.card-meta{font-size:14px;margin-top:8px;color:var(--ink);display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px}
+.pro-mark{display:inline-flex;align-items:center;gap:4px;color:var(--plate);font-weight:600}
+.pro-mark svg{width:14px;height:14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.chip{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--bg);color:var(--muted);white-space:nowrap}
-.chip.pro{background:var(--plate);color:var(--on-plate)}
-@media(min-width:1100px){
-.ex-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(min-width:760px){
+.ex-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .card{grid-template-columns:1fr;align-items:start;padding:12px}
-.card .fig-box{height:200px}
+.card .fig-box{height:180px}
 }
+@media(min-width:1240px){.ex-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.card .fig-box{height:200px}}
 
 /* sections */
 .section{margin-top:44px}
@@ -111,7 +113,7 @@ a{color:var(--plate)}
 .s-warn{background:var(--warn-bg);color:var(--warn)}
 .s-bad{background:var(--bad-bg);color:var(--bad)}
 .top h1 .tag{font-family:var(--text);font-size:14px;vertical-align:middle;margin-left:10px}
-.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--plate-soft);color:var(--plate);margin-left:6px;vertical-align:2px}
+.tag{display:inline;font-size:13px;font-weight:400;color:var(--muted);margin-left:8px}
 
 /* setup */
 .setup{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
@@ -227,7 +229,7 @@ tr:last-child td{border-bottom:0}
 .field{display:grid;gap:8px}
 .field .lab{font-weight:600;font-size:15px}
 .form .seg{flex-wrap:wrap}
-.chip.toggle{border:1px solid var(--line);cursor:pointer;padding:7px 12px;font-size:14px;background:var(--bg)}
+.chip.toggle{border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:7px 12px;font-size:14px;font-weight:600;background:var(--bg);color:var(--muted)}
 .chip.toggle.on{background:var(--plate);border-color:var(--plate);color:var(--on-plate)}
 .check{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--plate)}
@@ -268,3 +270,13 @@ tr:last-child td{border-bottom:0}
 .item-like>svg{width:28px;height:28px;color:var(--plate)}
 .strava-btn{background:#fc4c02;border-color:#fc4c02;color:#fff}
 .strava-btn:hover{background:#e34402;border-color:#e34402}
+
+/* terms, privacy */
+.legal{max-width:760px}
+.legal .lede{margin-bottom:8px}
+.legal section{margin-top:28px}
+.legal h2{font-size:24px;margin-bottom:10px}
+.legal section p+p{margin-top:10px}
+
+.quota{background:none;border:0;padding:0;margin-top:10px;font:inherit;font-size:14px;color:var(--muted);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.quota:hover{color:var(--ink)}

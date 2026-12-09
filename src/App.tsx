@@ -9,6 +9,7 @@ import { Icon, Mark } from './ui/icons';
 import { Account, Paywall } from './ui/screens/Account';
 import { History } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
+import { Legal } from './ui/screens/Legal';
 import { Live } from './ui/screens/Live';
 import { Plan as PlanScreen } from './ui/screens/Plan';
 import { Process } from './ui/screens/Process';
@@ -23,7 +24,9 @@ export type Route =
   | { name: 'report'; id: string }
   | { name: 'history' }
   | { name: 'plan' }
-  | { name: 'account' };
+  | { name: 'account' }
+  | { name: 'terms' }
+  | { name: 'privacy' };
 
 export interface Pending {
   url: string;
@@ -53,8 +56,8 @@ const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 
 // top-level tabs are reflected in the URL hash as plain names
-const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', historia: 'history', konto: 'account' };
-const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', history: 'historia', account: 'konto' };
+const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', historia: 'history', konto: 'account', regulamin: 'terms', prywatnosc: 'privacy' };
+const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', history: 'historia', account: 'konto', terms: 'regulamin', privacy: 'prywatnosc' };
 
 function initialRoute(): Route {
   const h = location.hash.replace('#', '');
@@ -94,7 +97,11 @@ export function App() {
   useEffect(() => {
     const on = () => {
       const n = TAB_HASH[location.hash.replace('#', '')];
-      if (n) setRoute({ name: n } as Route);
+      if (n) {
+        setRoute({ name: n } as Route);
+        setWhy(null); // a link from the paywall (terms, privacy) closes it
+        window.scrollTo(0, 0);
+      }
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -127,7 +134,12 @@ export function App() {
     paywall: (reason) => setWhy(reason ?? ''),
   };
 
-  const tab = route.name === 'history' || route.name === 'account' || route.name === 'plan' ? route.name : 'home';
+  const tab =
+    route.name === 'terms' || route.name === 'privacy'
+      ? 'account'
+      : route.name === 'history' || route.name === 'account' || route.name === 'plan'
+        ? route.name
+        : 'home';
   const tabs: [Route['name'], string, () => JSX.Element][] = [
     ['home', 'Trening', Icon.train],
     ['plan', 'Plan', Icon.plan],
@@ -158,6 +170,8 @@ export function App() {
           {route.name === 'plan' && <PlanScreen />}
           {route.name === 'history' && <History />}
           {route.name === 'account' && <Account />}
+          {route.name === 'terms' && <Legal doc="terms" />}
+          {route.name === 'privacy' && <Legal doc="privacy" />}
         </main>
       </div>
       {why !== null && <Paywall reason={why} onClose={() => setWhy(null)} />}

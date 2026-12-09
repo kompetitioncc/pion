@@ -19,7 +19,7 @@ const L = { shin: 0.25, thigh: 0.25, trunk: 0.3, neck: 0.06, upper: 0.17, fore: 
 const FIGS: Record<ExerciseId, Fig> = {
   squat: { start: [0, 0, 4, 176, 176], turn: [36, -98, 42, 88, 90], arc: { at: 'knee', text: 'udo w poziomie' } },
   deadlift: { start: [14, -64, 58, 180, 180], turn: [2, -2, 2, 180, 180], arc: { at: 'hip', text: 'wyprost' }, weight: 'disc' },
-  rdl: { start: [2, -2, 2, 180, 180], turn: [12, -16, 80, 180, 180], arc: { at: 'hip', text: 'zawias' }, weight: 'disc' },
+  rdl: { start: [2, -2, 2, 174, 174], turn: [10, -32, 72, 207, 207], arc: { at: 'hip', text: 'zawias' }, weight: 'disc' },
   pushup: { start: [66, 66, 66, -178, 180], turn: [81, 81, 81, -80, 180], arc: { at: 'elbow', text: '≤ 90°' } },
   ohp: { start: [0, 0, 0, 100, 0], turn: [0, 0, 0, 10, 2], arc: { at: 'elbow', text: 'pełny wyprost' }, weight: 'bell', front: true },
   lunge: {
