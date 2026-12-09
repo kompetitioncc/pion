@@ -4,6 +4,9 @@
 // Have a lawyer read both texts before launch; docs/SKLEPY.md lists what to check.
 
 export const LEGAL_VERSION = '9 grudnia 2026';
+/** Author and owner of the rights to Pion. */
+export const AUTHOR = 'Jakub Obitko';
+export const COPYRIGHT = `© 2026 ${AUTHOR}. Wszelkie prawa zastrzeżone.`;
 
 export interface Operator {
   name: string;
@@ -95,17 +98,27 @@ export function terms(o: Operator | null = operator()): LegalDoc {
         h: '8. Treści i zasady korzystania',
         p: [
           'Nagrania i wyniki zostają na Twoim urządzeniu; sprzedawca ich nie otrzymuje. Nie wolno używać aplikacji do przekazywania treści bezprawnych ani do zakłócania działania usług, z którymi się łączy (serwer płatności, Strava).',
-          'Aplikacja, jej wygląd, reguły oceny i teksty są chronione prawem autorskim. Raporty PDF i wideo z liniami możesz wykorzystywać i udostępniać bez ograniczeń.',
+          'Własne raporty PDF i wideo z liniami możesz zachować i pokazywać, na przykład trenerowi lub w mediach społecznościowych. Nie daje to żadnych praw do samej aplikacji (punkt 9).',
         ],
       },
       {
-        h: '9. Zmiany regulaminu',
+        h: '9. Prawa autorskie i zakaz kopiowania',
+        p: [
+          `Autorem aplikacji Pion i jedynym właścicielem praw do niej jest ${AUTHOR}. Ochroną objęte są w szczególności: kod źródłowy i wynikowy, wygląd i układ ekranów, nazwa i logo Pion, rysunki i animacje ćwiczeń, reguły oceny techniki wraz z ich progami i wskazówkami, wzorce ruchu, sposób układania planów treningowych, teksty aplikacji i strony oraz zestawienia danych. Są one utworami w rozumieniu ustawy z 4 lutego 1994 r. o prawie autorskim i prawach pokrewnych, a ich niepublicznie dostępne części stanowią także tajemnicę przedsiębiorstwa w rozumieniu ustawy z 16 kwietnia 1993 r. o zwalczaniu nieuczciwej konkurencji.`,
+          'Użytkownik otrzymuje niewyłączną, nieprzenoszalną i odwołalną licencję na korzystanie z aplikacji wyłącznie na własny użytek, w zakresie opisanym w regulaminie. Licencja nie obejmuje żadnych innych praw.',
+          `Bez pisemnej zgody ${AUTHOR} zabronione jest w szczególności: kopiowanie, powielanie i rozpowszechnianie aplikacji lub jakiejkolwiek jej części; jej modyfikowanie, tłumaczenie i tworzenie na jej podstawie opracowań; dekompilacja, deasemblacja i inne formy inżynierii wstecznej, z wyjątkiem przypadków, na które wprost pozwala art. 75 ust. 2 ustawy o prawie autorskim; automatyczne pobieranie zawartości; tworzenie lub udostępnianie aplikacji, stron i usług naśladujących Pion (jego nazwę, logo, wygląd, reguły oceny lub sposób działania); używanie nazwy i logo Pion.`,
+          'W czasie zamkniętej bety aplikacja, jej funkcje i kod zaproszenia są poufne. Uczestnik bety nie przekazuje kodu ani dostępu innym osobom i nie ujawnia niepublicznych funkcji, wyglądu ani rozwiązań aplikacji osobom trzecim, w szczególności podmiotom tworzącym podobne produkty.',
+          `Naruszenie tych zasad powoduje wygaśnięcie licencji i może skutkować odpowiedzialnością cywilną i karną, w tym roszczeniami z art. 79 ustawy o prawie autorskim i z ustawy o zwalczaniu nieuczciwej konkurencji. Pytania o zgodę lub współpracę: ${mail(o)}.`,
+        ],
+      },
+      {
+        h: '10. Zmiany regulaminu',
         p: [
           'Sprzedawca może zmienić regulamin z ważnej przyczyny: zmiany przepisów, zmiany zakresu funkcji, cen lub dostawców płatności. Zmiana dotycząca Pion Pro wchodzi w życie od następnego okresu rozliczeniowego, a o zmianie informujemy w aplikacji co najmniej 14 dni wcześniej. Jeśli się nie zgadzasz, możesz anulować subskrypcję przed tą datą.',
         ],
       },
       {
-        h: '10. Postanowienia końcowe',
+        h: '11. Postanowienia końcowe',
         p: [
           'Umowa podlega prawu polskiemu. Konsument mieszkający w innym kraju UE zachowuje ochronę, którą dają mu przepisy tego kraju. Spory z konsumentami rozstrzyga sąd właściwy według przepisów ogólnych.',
         ],

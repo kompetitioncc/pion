@@ -20,7 +20,9 @@
 //   POST /api/strava/upload {…}            (Bearer sealed) creates a manual WeightTraining activity → {id, token?}
 //   POST /api/strava/disconnect            (Bearer sealed) revokes access at Strava
 
-export interface Env {
+import { gate, noindex, type BetaEnv } from './beta';
+
+export interface Env extends BetaEnv {
   STRIPE_SECRET_KEY: string;
   STRIPE_PRICE_ID: string;
   LICENSE_SECRET: string;
@@ -409,6 +411,12 @@ async function route(req: Request, env: Env): Promise<unknown> {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    // closed beta: the gate first, then the app's files (the worker runs first for every path)
+    if (env.BETA_CODES) {
+      const g = await gate(req, env);
+      if (g) return g;
+      if (!new URL(req.url).pathname.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));
+    }
     const origin = req.headers.get('origin') ?? '';
     const cors: Record<string, string> = origins(env).includes(origin)
       ? {

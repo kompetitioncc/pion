@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { COPYRIGHT } from '../../legal/docs';
 import { useApp } from '../../App';
 import { PRICE_FALLBACK } from '../../billing/billing';
 import { PLAN_ROWS } from '../../billing/plans';
@@ -159,7 +160,14 @@ export function Account() {
       </div>
       <div className="two" style={{ alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 16 }}>
-          {plan.active ? (
+          {billing.kind === 'beta' ? (
+            <div className="plan">
+              <div>
+                <h2>Zamknięta beta</h2>
+                <p style={{ opacity: 0.9 }}>Masz wszystkie funkcje Pro za darmo na czas testów. Płatności są wyłączone.</p>
+              </div>
+            </div>
+          ) : plan.active ? (
             <div className="plan">
               <div>
                 <h2>Pion Pro</h2>
@@ -285,6 +293,7 @@ export function Account() {
             Pion to narzędzie treningowe, nie wyrób medyczny. <a href={LEGAL.terms}>Regulamin</a>,{' '}
             <a href={LEGAL.privacy}>polityka prywatności</a>.
           </p>
+          <p className="fine">{COPYRIGHT}</p>
         </div>
       </div>
     </div>

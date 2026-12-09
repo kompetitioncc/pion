@@ -12,11 +12,11 @@ export interface Plan {
   trial: boolean;
   renews: number | null;
   willRenew: boolean;
-  source: 'none' | 'stripe' | 'appstore' | 'playstore' | 'demo';
+  source: 'none' | 'stripe' | 'appstore' | 'playstore' | 'demo' | 'beta';
 }
 
 export interface Billing {
-  kind: 'stripe' | 'native' | 'demo';
+  kind: 'stripe' | 'native' | 'demo' | 'beta';
   status(): Promise<Plan>;
   price(): Promise<string>;
   purchase(): Promise<Plan>;
@@ -209,7 +209,27 @@ const demo: Billing = {
   },
 };
 
+/** Closed beta (VITE_BETA=1): testers get everything, no payments. Access is controlled by the server's invite gate. */
+export const BETA = import.meta.env.VITE_BETA === '1';
+const beta: Billing = {
+  kind: 'beta',
+  async status() {
+    return { active: true, trial: false, renews: null, willRenew: false, source: 'beta' };
+  },
+  async price() {
+    return PRICE_FALLBACK;
+  },
+  async purchase() {
+    return this.status();
+  },
+  async restore() {
+    return this.status();
+  },
+  async manage() {},
+};
+
 export function createBilling(): Billing {
+  if (BETA) return beta;
   if (Capacitor.isNativePlatform()) return native;
   return API ? stripe : demo;
 }

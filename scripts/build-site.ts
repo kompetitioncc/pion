@@ -5,11 +5,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { join } from 'node:path';
 import { PLAN_ROWS, PRICE, TRIAL_DAYS } from '../src/billing/plans';
 import { EXERCISE_LIST } from '../src/engine/exercises';
-import { operator, privacy, terms, type LegalDoc } from '../src/legal/docs';
+import { COPYRIGHT, operator, privacy, terms, type LegalDoc } from '../src/legal/docs';
 import { FREE_PER_WEEK } from '../src/store/prefs';
 
 const root = join(__dirname, '..');
-const out = join(root, 'dist-site');
+const out = process.env.SITE_OUT ? join(root, process.env.SITE_OUT) : join(root, 'dist-site');
 const env = (k: string) => (process.env[k] ?? '').trim();
 const STORE = { ios: env('SITE_APPSTORE_URL'), android: env('SITE_PLAY_URL') };
 /** Public address, e.g. https://pion.app (no trailing slash). Needed for canonical links, share previews and the sitemap. */
@@ -59,6 +59,7 @@ ${body}
 <footer class="foot">
   <p>${op ? `Pion udostępnia ${esc(op.name)}, ${esc(op.address)}${op.nip ? `, NIP ${esc(op.nip)}` : ''}. Kontakt: <a href="mailto:${esc(op.email)}">${esc(op.email)}</a>.` : 'Wersja podglądowa strony: Pion nie jest jeszcze sprzedawany.'}</p>
   <p><a href="regulamin.html">Regulamin</a> · <a href="prywatnosc.html">Polityka prywatności</a></p>
+  <p>${esc(COPYRIGHT)} Kopiowanie aplikacji, jej wyglądu i rozwiązań jest zabronione (<a href="regulamin.html">regulamin, punkt 9</a>).</p>
 </footer>
 </body>
 </html>

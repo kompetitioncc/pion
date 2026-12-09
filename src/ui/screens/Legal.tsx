@@ -1,5 +1,5 @@
 import { useApp } from '../../App';
-import { privacy, terms } from '../../legal/docs';
+import { COPYRIGHT, privacy, terms } from '../../legal/docs';
 import { Icon } from '../icons';
 
 export function Legal({ doc }: { doc: 'terms' | 'privacy' }) {
@@ -27,6 +27,7 @@ export function Legal({ doc }: { doc: 'terms' | 'privacy' }) {
           <a href="#regulamin">Regulamin</a>
         )}
       </p>
+      <p className="fine">{COPYRIGHT}</p>
     </div>
   );
 }
