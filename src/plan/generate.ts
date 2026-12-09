@@ -62,6 +62,8 @@ export interface TrainingPlan {
   days: PlanDay[];
   /** Movement patterns with no exercise chosen, worth adding for balance. */
   missing?: Pattern[];
+  /** Chosen exercises that did not fit: no free slot or over the weekly set cap. */
+  dropped?: ExerciseId[];
   /** Hard sets per region in a regular (not lighter) week. */
   weekly?: Record<Region, number>;
 }
@@ -136,8 +138,11 @@ const WEEK = [
 /** Bodyweight lifts: dosed by reps and RIR, never by % of a maximum. */
 const BODYWEIGHT = new Set<ExerciseId>(['pushup', 'pullup']);
 const BODY_REPS: Record<Goal, number> = { sila: 6, masa: 10, technika: 8 };
+const PULLUP_REPS: Record<Goal, number> = { sila: 5, masa: 8, technika: 6 };
 
 const DUP_ORDER: Intensity[] = ['ciezki', 'lekki', 'sredni'];
+/** When volume has to go, the last pattern in this list goes first: the big lifts are kept longest. */
+const KEEP: Pattern[] = ['squat', 'hinge', 'hpush', 'hpull', 'vpush', 'vpull', 'single'];
 
 function baseRir(goal: Goal, main: boolean): number {
   if (goal === 'technika') return 3;
@@ -170,7 +175,8 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number): PlanItem {
   if (goal === 'technika') out.note = 'Tempo 3 s w dół, krótka pauza, płynnie w górę. Nagraj jedną serię.';
 
   if (BODYWEIGHT.has(p.ex)) {
-    out.reps = BODY_REPS[goal] + (p.intensity === 'lekki' ? 2 : 0);
+    const base = p.ex === 'pullup' ? PULLUP_REPS[goal] : BODY_REPS[goal];
+    out.reps = base + (!beginner && p.intensity === 'lekki' ? 2 : 0);
     out.rir = rir;
     if (p.ex === 'pullup') out.note = 'Jeśli nie zrobisz tylu powtórzeń: guma oporowa albo powolne opuszczanie (3–5 s) z podskoku.';
     if (p.ex === 'pushup') out.note = 'Za łatwe przy zapasie powtórzeń: nogi na podwyższeniu albo plecak z obciążeniem.';
@@ -178,6 +184,8 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number): PlanItem {
   }
   const dose = p.main ? (beginner ? LINEAR[goal] : DOSE[goal][p.intensity]) : null;
   out.reps = dose ? dose.reps : ACCESSORY[goal].reps;
+  // long sets of deadlifts wear the technique down first: keep them short even as accessory work
+  if (p.ex === 'deadlift') out.reps = Math.min(out.reps, 5);
   const loadedByPct = !!dose && (p.ex in LIFTS || inp.e1rm[p.ex] !== undefined);
   const pct = dose ? dose.pct + WEEK[w].pct : undefined;
   const e = inp.e1rm[p.ex];
@@ -233,8 +241,9 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
       patterns.add(pat);
       const n = seen.get(ex) ?? 0;
       seen.set(ex, n + 1);
-      // the first lift of a lower or full-body day and the first two of an upper day are the main ones
-      const main = picks.length === 0 || (s.kind === 'Góra' && picks.length === 1);
+      // the first lift of each region in a session is a main one (squat or hinge, a press, a pull);
+      // lower days have one main lift, the rest of the session is accessory work
+      const main = !picks.some((x) => REGION[patternOf(x.ex)] === REGION[pat]);
       picks.push({ ex, main, intensity: DUP_ORDER[n % DUP_ORDER.length] });
     }
     return { kind: s.kind, picks };
@@ -249,33 +258,33 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
   const sets = sessions.map((s) => s.picks.map((p) => Math.min(SESSION_CAP, setsOf(p) + (inp.level === 'zaaw' && p.main ? 1 : 0))));
   const cap = WEEKLY_CAP[inp.goal][inp.level];
   const total = (r: Region) => sessions.reduce((a, s, i) => a + s.picks.reduce((b, p, k) => b + (REGION[patternOf(p.ex)] === r ? sets[i][k] : 0), 0), 0);
+  // over the cap: accessories go down to 2 sets, then whole accessories go (from the pattern trained most
+  // often, so each keeps its two sessions), and only then main lifts lose sets, never below 3
+  type Cell = { i: number; k: number; p: Pick };
+  const freq = (pat: Pattern) => sessions.reduce((a, s, i) => a + s.picks.filter((p, k) => patternOf(p.ex) === pat && sets[i][k] > 0).length, 0);
+  const cells = (r: Region): Cell[] => sessions.flatMap((s, i) => s.picks.map((p, k) => ({ i, k, p }))).filter((c) => REGION[patternOf(c.p.ex)] === r && sets[c.i][c.k] > 0);
   for (const r of ['nogi', 'pchanie', 'ciagniecie'] as Region[]) {
-    let guard = 50;
+    let guard = 80;
     while (total(r) > cap && guard--) {
-      // the accessory with most sets in this region loses one, never below 2
-      let best: [number, number] | null = null;
-      sessions.forEach((s, i) => s.picks.forEach((p, k) => {
-        if (REGION[patternOf(p.ex)] !== r || sets[i][k] <= 2) return;
-        if (!best || (!p.main && sessions[best[0]].picks[best[1]].main) || (p.main === sessions[best[0]].picks[best[1]].main && sets[i][k] > sets[best[0]][best[1]])) best = [i, k];
-      }));
-      if (!best) {
-        // every lift is at 2 sets: drop an accessory of this region, from the pattern trained most often
-        // this week (so each pattern keeps its 2 sessions), then from the fullest session
-        const freq = (pat: Pattern) => sessions.reduce((a, s, i) => a + s.picks.filter((p, k) => patternOf(p.ex) === pat && sets[i][k] > 0).length, 0);
-        const rank = (i: number, k: number) => freq(patternOf(sessions[i].picks[k].ex)) * 100 + sessions[i].picks.length;
-        let drop: [number, number] | null = null;
-        sessions.forEach((s, i) => s.picks.forEach((p, k) => {
-          if (p.main || REGION[patternOf(p.ex)] !== r || sets[i][k] === 0) return;
-          if (!drop || rank(i, k) > rank(drop[0], drop[1])) drop = [i, k];
-        }));
-        if (!drop) break;
-        sets[drop[0]][drop[1]] = 0;
-        continue;
-      }
-      sets[best[0]][best[1]]--;
+      const acc = cells(r).filter((c) => !c.p.main && sets[c.i][c.k] > 2).sort((x, y) => sets[y.i][y.k] - sets[x.i][x.k])[0];
+      if (acc) { sets[acc.i][acc.k]--; continue; }
+      const order = (x: Cell, y: Cell) =>
+        KEEP.indexOf(patternOf(y.p.ex)) - KEEP.indexOf(patternOf(x.p.ex)) ||
+        freq(patternOf(y.p.ex)) - freq(patternOf(x.p.ex)) ||
+        sessions[y.i].picks.length - sessions[x.i].picks.length;
+      // first only from patterns trained more than twice a week
+      const spare = cells(r).filter((c) => !c.p.main && freq(patternOf(c.p.ex)) > 2).sort(order)[0];
+      if (spare) { sets[spare.i][spare.k] = 0; continue; }
+      const main = cells(r).filter((c) => c.p.main && sets[c.i][c.k] > 3).sort((x, y) => sets[y.i][y.k] - sets[x.i][x.k])[0];
+      if (main) { sets[main.i][main.k]--; continue; }
+      const any = cells(r).filter((c) => !c.p.main).sort(order)[0];
+      if (any) { sets[any.i][any.k] = 0; continue; }
+      break;
     }
   }
   const weekly = { nogi: total('nogi'), pchanie: total('pchanie'), ciagniecie: total('ciagniecie') };
+  const kept = new Set(sessions.flatMap((s, i) => s.picks.filter((_, k) => sets[i][k] > 0).map((p) => p.ex)));
+  const dropped = inp.exercises.filter((e) => !kept.has(e));
   sessions.forEach((s, i) => {
     s.picks = s.picks.filter((_, k) => sets[i][k] > 0);
     sets[i] = sets[i].filter((n) => n > 0);
@@ -323,7 +332,7 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
   }
   const all: Pattern[] = ['squat', 'hinge', 'single', 'hpush', 'vpush', 'hpull', 'vpull'];
   const missing = all.filter((p) => !byPattern.has(p));
-  return { createdAt: Date.now(), input: inp, days, missing, weekly };
+  return { createdAt: Date.now(), input: inp, days, missing, weekly, dropped };
 }
 
 /** How to adjust the day's load from the first rep's speed (shown once above the plan). */

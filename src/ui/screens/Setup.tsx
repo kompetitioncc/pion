@@ -51,10 +51,10 @@ export function Setup({ ex }: { ex: ExerciseId }) {
           <h1>{e.name}</h1>
           <p className="lede muted" style={{ marginTop: 8 }}>{e.short}</p>
           <div className="fig-big" style={{ marginTop: 20, aspectRatio: String(Math.max(1, figAspect(ex) * 0.9)) }}>
-            <Figure id={ex} />
+            <Figure id={ex} animate />
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>
-            Szary: pozycja startowa. Niebieski: punkt zwrotny, cel: {targetOf(ex)}. Przerywana linia: pion nad środkiem stopy.
+            Szary: pozycja startowa. Niebieski: ruch do punktu zwrotnego, cel: {targetOf(ex)}. Przerywana linia: pion nad środkiem stopy.
           </p>
           <div className="how">
             <CameraPlan front={front} dist={ex === 'pushup' ? '2 m' : front ? '2,5 m' : '2,5–3 m'} />

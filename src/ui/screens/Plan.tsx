@@ -280,6 +280,12 @@ export function Plan() {
               ))}
           </div>
           <p className="fine section">{AUTOREG} Serię kończ, gdy prędkość spadnie o podany procent.</p>
+          {p.dropped && p.dropped.length > 0 && (
+            <p className="fine">
+              Nie zmieściły się w tym układzie: {p.dropped.map((e) => EXERCISES[e].name.toLowerCase()).join(', ')}. Przy tej liczbie dni więcej serii
+              przekroczyłoby rozsądną objętość tygodniową; dodaj dzień treningowy albo wymień je w następnym bloku.
+            </p>
+          )}
           {p.weekly && (
             <p className="fine">
               Trudne serie w zwykłym tygodniu:{' '}

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useApp } from '../../App';
-import { EXERCISE_LIST, EXERCISES } from '../../engine/exercises';
+import { EXERCISE_LIST, EXERCISES, type Pattern } from '../../engine/exercises';
+import type { ExerciseId } from '../../engine/types';
 import { FREE_PER_WEEK, usesThisWeek } from '../../store/prefs';
 import { Figure } from '../Figure';
 import { Icon } from '../icons';
@@ -8,11 +10,21 @@ import { itemText, nextDay, usePlan } from './Plan';
 
 const VIEW: Record<string, string> = { side: 'z boku', front: 'z przodu', oblique: 'pod kątem' };
 
+/** The exercise list by movement pattern: what a balanced week is made of. */
+const GROUPS: { name: string; patterns: Pattern[] }[] = [
+  { name: 'Przysiad', patterns: ['squat'] },
+  { name: 'Zawias biodrowy', patterns: ['hinge'] },
+  { name: 'Na jednej nodze', patterns: ['single'] },
+  { name: 'Wypychanie', patterns: ['hpush', 'vpush'] },
+  { name: 'Przyciąganie', patterns: ['hpull', 'vpull'] },
+];
+
 export function Home() {
   const { go, plan } = useApp();
   const left = Math.max(0, FREE_PER_WEEK - usesThisWeek());
   const tp = usePlan();
   const nd = nextDay(tp);
+  const [moving, setMoving] = useState<ExerciseId | null>(null);
   return (
     <div className="wrap">
       <div className="top">
@@ -55,27 +67,40 @@ export function Home() {
       )}
 
       <h2 className="sr-only">Ćwiczenia</h2>
-      <div className="ex-grid">
-        {EXERCISE_LIST.map((e) => (
-          <button key={e.id} className="card" onClick={() => go({ name: 'setup', ex: e.id })}>
-            <div className="fig-box">
-              <Figure id={e.id} />
-            </div>
-            <div>
-              <h3>{e.name}</h3>
-              <p>{e.short}</p>
-              <p className="card-meta">
-                Kamera {e.views.map((v) => VIEW[v]).join(' lub ')}
-                {!e.free && !plan.active && (
-                  <span className="pro-mark">
-                    <Icon.lock /> Pro
-                  </span>
-                )}
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
+      {GROUPS.map((g) => (
+        <section className="ex-group" key={g.name} aria-labelledby={`g-${g.patterns[0]}`}>
+          <h3 className="ex-group-h" id={`g-${g.patterns[0]}`}>{g.name}</h3>
+          <div className="ex-grid">
+            {EXERCISE_LIST.filter((e) => g.patterns.includes(e.pattern)).map((e) => (
+              <button
+                key={e.id}
+                className="card"
+                onClick={() => go({ name: 'setup', ex: e.id })}
+                onMouseEnter={() => setMoving(e.id)}
+                onMouseLeave={() => setMoving(null)}
+                onFocus={() => setMoving(e.id)}
+                onBlur={() => setMoving(null)}
+              >
+                <div className="fig-box">
+                  <Figure id={e.id} animate={moving === e.id} />
+                </div>
+                <div>
+                  <h4>{e.name}</h4>
+                  <p>{e.short}</p>
+                  <p className="card-meta">
+                    Kamera {e.views.map((v) => VIEW[v]).join(' lub ')}
+                    {!e.free && !plan.active && (
+                      <span className="pro-mark">
+                        <Icon.lock /> Pro
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <section className="section">
         <h2>Ostatnie analizy</h2>

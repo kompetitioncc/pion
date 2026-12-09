@@ -83,18 +83,18 @@ a{color:var(--plate)}
 .card{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;padding:12px 16px 12px 12px;border-radius:14px;background:var(--panel);border:1px solid transparent;cursor:pointer;text-align:left;width:100%}
 .card:hover{border-color:var(--line)}
 .card .fig-box{height:120px;background:var(--bg);border-radius:10px}
-.card h3{font-size:24px}
+.card h4{margin:0;font-size:24px;font-family:var(--display);font-weight:600;line-height:1.1}
 .card p{font-size:15px;color:var(--muted);margin-top:4px}
 .card p.card-meta{font-size:14px;margin-top:8px;color:var(--ink);display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px}
 .pro-mark{display:inline-flex;align-items:center;gap:4px;color:var(--plate);font-weight:600}
 .pro-mark svg{width:14px;height:14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+/* grouped by movement pattern: horizontal cards, as many per row as fit */
 @media(min-width:760px){
-.ex-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.card{grid-template-columns:1fr;align-items:start;padding:12px}
-.card .fig-box{height:180px}
+.ex-grid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.card{grid-template-columns:140px minmax(0,1fr)}
+.card .fig-box{height:140px}
 }
-@media(min-width:1240px){.ex-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.card .fig-box{height:200px}}
 
 /* sections */
 .section{margin-top:44px}
@@ -319,7 +319,10 @@ h2.as-h3{font-size:21px}
 @media (max-width:560px){.pick-row{grid-template-columns:1fr;gap:4px}}
 .warn-t{color:var(--warn);margin-top:10px}
 .day-kind{font:500 13px var(--text);color:var(--muted);margin-left:10px;letter-spacing:.02em}
-.int{font:500 12px var(--text);margin-left:8px;padding:1px 7px;border-radius:999px;background:var(--panel);color:var(--muted);vertical-align:2px}
-.int-ciezki{background:var(--plate);color:#fff}
+.int{display:inline-block;white-space:nowrap;font:500 12px var(--text);margin-left:8px;padding:1px 7px;border-radius:999px;background:var(--panel);color:var(--muted);vertical-align:2px}
+.int-ciezki{background:var(--plate);color:var(--on-plate)}
 .why summary{cursor:pointer;font-weight:600}
 .why ul{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.ex-group{margin-top:28px}
+.ex-group-h{font:600 13px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.ex-group-h::after{content:'';flex:1;border-top:1px dashed var(--line)}
