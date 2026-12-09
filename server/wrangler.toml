@@ -1,12 +1,20 @@
-# Cloudflare Worker for web subscriptions (Stripe). Deploy: npx wrangler deploy -c server/wrangler.toml
+# Cloudflare Worker: the sales site and the web app as static files, plus the subscription API (Stripe, Strava) under /api.
+# Build, then deploy: npm run build:site && npx wrangler deploy -c server/wrangler.toml
 # Secrets (never in this file): npx wrangler secret put STRIPE_SECRET_KEY / LICENSE_SECRET / RESEND_API_KEY / STRAVA_CLIENT_SECRET
 name = "pion-api"
 main = "worker.ts"
 compatibility_date = "2026-11-01"
 
+# dist-site/: the sales site at /, the app at /app/. Only /api/* runs the worker; everything else is served as a file.
+[assets]
+directory = "../dist-site"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
 [vars]
 STRIPE_PRICE_ID = "price_REPLACE_ME"
-APP_ORIGINS = "https://app.pion.example,http://localhost:5173"
+# the site and the app share one origin with the API; add the domain once it is chosen
+APP_ORIGINS = "https://pion.example,http://localhost:5173"
 MAIL_FROM = "Pion <no-reply@pion.example>"
 TRIAL_DAYS = "7"
 # Strava API app (strava.com/settings/api); its Authorization Callback Domain is this worker's domain
