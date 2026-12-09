@@ -413,3 +413,6 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 .export-preview.story canvas{height:100%}
 .export-preview .small{position:absolute}
 .export-preview:not(.story) canvas{max-height:44vh;width:auto;max-width:100%}
+.stat b.up{color:var(--good,#0b7a41)}.stat b.down{color:var(--bad,#b42318)}
+.seg.tight{max-width:100%;overflow-x:auto}
+.seg.tight button{white-space:nowrap;padding:8px 10px}

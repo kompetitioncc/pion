@@ -1,11 +1,14 @@
 // "Save video": the original clip with the lines, or a 9:16 reel/story with the numbers and a bar-speed chart.
 // Shows a still of what the chosen format looks like before spending a minute encoding.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import type { Session } from '../../store/db';
 import { drawOverlayAt } from '../overlay';
 import { LOCALE, tt, ttf } from '../../i18n';
+import { estimateRIR, rirText, setsOf } from '../../engine/vbt';
+import { maxima } from '../../store/training';
+import { useSessions } from './History';
 
 type Format = 'story' | 'original';
 const KEY = 'pion.exportFmt';
@@ -23,6 +26,15 @@ export function ExportSheet({ s, url, onClose }: { s: Session; url: string; onCl
   const preview = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLCanvasElement | null>(null);
   const [ready, setReady] = useState(false);
+  const rows = useSessions();
+  // closing-card extras: the estimated max with this set included, and the reps left after the last set
+  const extra = useMemo(() => {
+    const m = maxima((rows ?? []).filter((r) => r.exercise === a.exercise))[a.exercise] ?? null;
+    const share = a.profile.loadKg > 0 && m ? Math.min(100, (a.profile.loadKg / m.kg) * 100) : null;
+    const sets = setsOf(a.reps);
+    const r = sets.length ? estimateRIR(a.exercise, sets[sets.length - 1], share) : null;
+    return { e1rm: ex.usesLoad && a.profile.loadKg > 0 ? (m?.kg ?? null) : null, rir: r ? rirText(r) : null };
+  }, [rows, a, ex]);
   const sub = () => {
     const parts: string[] = [];
     if (ex.usesLoad && a.profile.loadKg) parts.push(`${a.profile.loadKg} kg`);
@@ -92,7 +104,7 @@ export function ExportSheet({ s, url, onClose }: { s: Session; url: string; onCl
       if (format === 'story') {
         c.width = STORY_W;
         c.height = STORY_H;
-        drawStoryFrame(g, frame, a, t, metrics ? velocitySeries(a) : [], { metrics }, { sub: sub() });
+        drawStoryFrame(g, frame, a, t, metrics ? velocitySeries(a) : [], { metrics }, { sub: sub(), ...extra });
       } else {
         c.width = frame.width;
         c.height = frame.height;
@@ -102,7 +114,7 @@ export function ExportSheet({ s, url, onClose }: { s: Session; url: string; onCl
     return () => {
       gone = true;
     };
-  }, [ready, format, labels, metrics, a]);
+  }, [ready, format, labels, metrics, a, extra]);
 
   const pickFormat = (f: Format) => {
     setFormat(f);
@@ -116,7 +128,7 @@ export function ExportSheet({ s, url, onClose }: { s: Session; url: string; onCl
     try {
       const [{ exportVideo }, { shareFile }] = await Promise.all([import('../../report/video'), import('../../report/share')]);
       const blob = await (await fetch(url)).blob();
-      const out = await exportVideo(blob, a, { ghost: true, labels, format, metrics: format === 'story' && metrics, sub: sub() }, setProgress, c.signal);
+      const out = await exportVideo(blob, a, { ghost: true, labels, format, metrics: format === 'story' && metrics, sub: sub(), ...extra }, setProgress, c.signal);
       const day = new Date(s.createdAt).toISOString().slice(0, 10);
       await shareFile(out, `pion-${a.exercise}-${day}${format === 'story' ? '-9x16' : ''}.mp4`, ttf('{0}: analiza techniki', ex.name));
       onClose();

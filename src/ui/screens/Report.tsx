@@ -7,7 +7,7 @@ import { deleteSession, getSession, getVideo, type Session } from '../../store/d
 import { Icon } from '../icons';
 import { ctxOf, drawOverlayAt } from '../overlay';
 import { fmtDate, scoreClass, useSessions } from './History';
-import { freshVelocity, pctOf1RM, setAdvice, setsOf, zoneOf } from '../../engine/vbt';
+import { estimateRIR, freshVelocity, pctOf1RM, rirText, setAdvice, setsOf, zoneOf } from '../../engine/vbt';
 import { getGoal, maxima } from '../../store/training';
 import { sentId, uploadSession } from '../../integrations/strava';
 import { useStrava } from './StravaPanel';
@@ -304,6 +304,12 @@ function Path({ a, sel }: { a: Analysis; sel: number }) {
   );
 }
 
+/** "2 serie", "5 serii", "22 serie": Polish plural; English has one form for 2+. */
+const seriesOf = (n: number) => {
+  const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+  return few ? ttf('{0} serie', n) : ttf('{0} serii', n);
+};
+
 export function Report({ id }: { id: string }) {
   const { go, videoFor, plan, paywall, toast } = useApp();
   const [s, setS] = useState<Session | null | undefined>(undefined);
@@ -337,7 +343,10 @@ export function Report({ id }: { id: string }) {
     const v = freshVelocity(a.reps);
     const sets = setsOf(a.reps);
     const m = maxima((all ?? []).filter((r) => r.exercise === a.exercise))[a.exercise] ?? null;
-    return { v, zone: v !== null ? zoneOf(a.exercise, v) : null, pct: v !== null ? pctOf1RM(a.exercise, v) : null, sets, max: m };
+    // with a load and an estimated max, the share of 1RM comes from those; otherwise from the speed
+    const share = a.profile.loadKg > 0 && m ? Math.min(100, (a.profile.loadKg / m.kg) * 100) : null;
+    const rir = sets.map((x) => estimateRIR(a.exercise, x, share));
+    return { v, zone: v !== null ? zoneOf(a.exercise, v) : null, pct: v !== null ? pctOf1RM(a.exercise, v) : null, sets, max: m, rir };
   }, [a, all]);
   const stats = useMemo(() => {
     if (!a) return null;
@@ -632,12 +641,22 @@ export function Report({ id }: { id: string }) {
                     {vbt.max && (
                       <div>
                         <b>{Math.round(vbt.max.kg)} kg</b>
-                        <span>{ttf('szacowane maksimum ({0})', vbt.max.method === 'profile' ? ttf('{0} serie', vbt.max.points) : tt('1 seria'))}</span>
+                        <span>{ttf('szacowane maksimum ({0})', vbt.max.method === 'profile' ? seriesOf(vbt.max.points) : tt('1 seria'))}</span>
+                      </div>
+                    )}
+                    {vbt.rir.some((r) => r) && (
+                      <div>
+                        <b>{rirText(vbt.rir.filter((r) => r).pop()!)}</b>
+                        <span>
+                          {vbt.sets.length > 1
+                            ? ttf('powtórzeń w zapasie (RIR) w kolejnych seriach: {0}', vbt.rir.map((r) => (r ? rirText(r) : '–')).join(', '))
+                            : tt('powtórzeń w zapasie (RIR), szacunek z prędkości i ciężaru')}
+                        </span>
                       </div>
                     )}
                     {vbt.sets.length > 1 && (
                       <div>
-                        <b>{ttf('{0} serie', vbt.sets.length)}</b>
+                        <b>{seriesOf(vbt.sets.length)}</b>
                         <span>{ttf('w nagraniu: {0} powt.', vbt.sets.map((x) => x.length).join(' + '))}</span>
                       </div>
                     )}

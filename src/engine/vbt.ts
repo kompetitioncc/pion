@@ -135,3 +135,70 @@ export function setsOf(reps: Rep[], gapS = 25): Rep[][] {
 }
 
 export const roundLoad = (kg: number, step = 2.5) => Math.max(step, Math.round(kg / step) * step);
+
+export interface RIR {
+  /** Reps in reserve at the end of the set, best guess. */
+  rir: number;
+  lo: number;
+  hi: number;
+}
+
+/**
+ * Reps left in the tank at the end of one set, from two independent estimates averaged:
+ * (a) load: the most reps possible at the set's share of 1RM (Brzycki: 37 − 36·p) minus the reps done;
+ * (b) speed: velocity loss grows roughly in step with the share of possible reps done, and the last
+ *     possible rep comes at about the lift's MVT, so the share done is (v₁ − v_last) / (v₁ − MVT).
+ * pct: share of 1RM in percent, when the load and an estimated max are known; otherwise from the speed.
+ */
+export function estimateRIR(ex: ExerciseId, set: Rep[], pct?: number | null): RIR | null {
+  const L = LIFTS[ex];
+  if (!L || set.length < 2) return null;
+  const v1 = freshVelocity(set);
+  const last = [...set].reverse().find((r) => r.mcv !== null && r.mcv > 0)?.mcv ?? null;
+  if (v1 === null || last === null) return null;
+  const n = set.length;
+  const p = (pct ?? pctOf1RM(ex, v1)!) / 100;
+  // the rep-max tables mean little below ~50% (sets of 20+), so (a) only above that
+  const a = p >= 0.5 ? Math.max(0, 37 - 36 * Math.min(1, p) - n) : null;
+  let b: number | null = null;
+  if (last <= L.mvt * 1.05) b = 0;
+  else if (v1 > L.mvt) {
+    const done = (v1 - last) / (v1 - L.mvt);
+    // under ~10% loss the set was far from failure and the ratio is mostly noise
+    if (done >= 0.1) b = Math.min(12, n * (1 / Math.min(1, done) - 1));
+  }
+  if (a === null && b === null) return null;
+  const vals = [a, b].filter((x): x is number => x !== null);
+  const rir = vals.reduce((s, x) => s + x, 0) / vals.length;
+  const spread = vals.length === 2 ? Math.abs(vals[0] - vals[1]) / 2 : 0;
+  const half = Math.max(1, spread, vals.length === 1 ? 1.5 : 0);
+  return { rir, lo: Math.max(0, rir - half), hi: rir + half };
+}
+
+/** "~2 (1–3)" style text for the UI; past 5 the estimate is only "5+". */
+export function rirText(r: RIR): string {
+  if (r.rir >= 5.5) return '5+';
+  const lo = Math.max(0, Math.floor(r.lo)), hi = Math.ceil(r.hi);
+  return lo === hi ? String(Math.round(r.rir)) : `${lo}–${Math.min(hi, 8)}`;
+}
+
+export interface TrendPoint {
+  at: number;
+  kg: number;
+  method: E1RM['method'];
+  loadKg: number;
+}
+
+/**
+ * The estimated 1RM as it stood after each loaded session, from the sets of the `windowDays` before it,
+ * so a load–velocity profile can form from several days and one odd set does not swing the line.
+ */
+export function e1rmTrend(ex: ExerciseId, sets: Point[], windowDays = 42): TrendPoint[] {
+  const all = [...sets].filter((p) => p.loadKg > 0).sort((x, y) => x.at - y.at);
+  const out: TrendPoint[] = [];
+  for (const p of all) {
+    const m = estimate1RM(ex, all.filter((q) => q.at <= p.at && p.at - q.at <= windowDays * 864e5));
+    if (m) out.push({ at: p.at, kg: m.kg, method: m.method, loadKg: p.loadKg });
+  }
+  return out;
+}

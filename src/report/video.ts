@@ -67,6 +67,9 @@ export interface ExportOpts {
   metrics?: boolean;
   /** Story only: the line under the exercise name (load, reps, date). */
   sub?: string;
+  /** Story only: estimated 1RM and reps in reserve for the closing card. */
+  e1rm?: number | null;
+  rir?: string | null;
 }
 
 const END_CARD = 2.5;
@@ -103,7 +106,7 @@ export async function exportVideo(
     const og = out.getContext('2d')!;
     const series = story && o.metrics ? velocitySeries(an) : [];
     const so = { metrics: !!o.metrics };
-    const info = { sub: o.sub ?? '' };
+    const info = { sub: o.sub ?? '', e1rm: o.e1rm, rir: o.rir };
     if (story && document.fonts) {
       // canvas text falls back silently when a font is not loaded yet
       await Promise.all(['600 40px "Barlow Condensed"', '400 30px "Barlow"'].map((f) => document.fonts.load(f).catch(() => null)));

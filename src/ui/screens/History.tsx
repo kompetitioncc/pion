@@ -1,3 +1,4 @@
+import { MaxTrend } from './MaxTrend';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
@@ -270,6 +271,7 @@ function HistoryList() {
           </div>
         </div>
       )}
+      {cur && <MaxTrend ex={cur} rows={rows ?? []} />}
       <Workouts />
       <SessionList rows={filtered} />
       <Journal rows={rows ?? []} />

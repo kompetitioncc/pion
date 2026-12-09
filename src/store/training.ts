@@ -53,14 +53,18 @@ export const clearTraining = () => {
   write(K.cardio, null);
 };
 
-/** Estimated 1RM per exercise from the last 90 days of loaded sets. */
+/**
+ * Estimated 1RM per exercise from the sets of the last 6 weeks (the same window as the trend in the
+ * history), or of the last 90 days when there were none lately.
+ */
 export function maxima(rows: SessionMeta[], now = Date.now()): Partial<Record<ExerciseId, E1RM>> {
   const out: Partial<Record<ExerciseId, E1RM>> = {};
   for (const e of EXERCISE_LIST) {
     const pts = rows
       .filter((r) => r.exercise === e.id && !r.sample && r.fresh !== null && r.loadKg > 0 && now - r.createdAt < 90 * 864e5)
       .map((r) => ({ loadKg: r.loadKg, v: r.fresh!, at: r.createdAt }));
-    const m = estimate1RM(e.id, pts);
+    const recent = pts.filter((p) => now - p.at <= 42 * 864e5);
+    const m = estimate1RM(e.id, recent.length ? recent : pts);
     if (m) out[e.id] = m;
   }
   return out;

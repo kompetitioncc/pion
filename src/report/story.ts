@@ -201,6 +201,10 @@ function speedChart(g: CanvasRenderingContext2D, an: Analysis, series: Sample[],
 export interface FrameInfo {
   /** Load and date, under the exercise name. */
   sub: string;
+  /** Estimated 1RM, kg, for the closing card. */
+  e1rm?: number | null;
+  /** Reps in reserve after the last set, as text ("1–3", "5+"). */
+  rir?: string | null;
 }
 
 /** One frame of the story: src is the clip frame with the lines already drawn on it. */
@@ -242,8 +246,10 @@ export function drawEndCard(g: CanvasRenderingContext2D, last: HTMLCanvasElement
   if (o.metrics && mcv.length) cells.push([num(Math.max(...mcv)), tt('m/s, najszybsze')]);
   if (o.metrics && pw.length) cells.push([String(Math.round(Math.max(...pw))), tt('W, moc maks.')]);
   if (o.metrics && an.velocityLoss !== null) cells.push([`${Math.round(an.velocityLoss * 100)}%`, tt('spadek prędkości')]);
+  if (o.metrics && info.rir) cells.push([info.rir, tt('powt. w zapasie (RIR)')]);
+  if (o.metrics && info.e1rm) cells.push([`~${Math.round(info.e1rm)} kg`, tt('szac. maksimum (1RM)')]);
   const gap = 16;
-  const per = cells.length === 4 ? 2 : cells.length;
+  const per = cells.length > 4 ? 3 : cells.length === 4 ? 2 : cells.length;
   const cw = (STORY_W - 2 * PAD - gap * (per - 1)) / per;
   cells.forEach(([v, l], i) => stat(g, PAD + (i % per) * (cw + gap), SAFE_TOP + 600 + Math.floor(i / per) * 146, cw, v, l));
   const rows = Math.ceil(cells.length / per);

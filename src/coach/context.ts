@@ -7,6 +7,8 @@ import type { SessionMeta } from '../store/db';
 import type { TrainingPlan, PlanDay } from '../plan/generate';
 import type { Workout } from '../store/workout';
 import { summary } from '../store/workout';
+import { e1rmTrend } from '../engine/vbt';
+import type { ExerciseId } from '../engine/types';
 
 export interface CoachData {
   profile: { heightCm: number; massKg: number };
@@ -73,6 +75,13 @@ export function buildContext(d: CoachData): string {
     for (const m of real) if (m.score != null) byEx.set(m.exercise, [...(byEx.get(m.exercise) ?? []), m.score]);
     const trend = [...byEx].filter(([, s]) => s.length >= 3).map(([ex, s]) => `${exName(ex)} ${s.slice(0, 6).reverse().join('→')}`);
     if (trend.length) lines.push(`Score trend (oldest→newest): ${trend.join('; ')}`);
+    const maxes: string[] = [];
+    for (const ex of new Set(real.map((m) => m.exercise))) {
+      const pts = real.filter((m) => m.exercise === ex && m.fresh != null && m.loadKg > 0).map((m) => ({ loadKg: m.loadKg, v: m.fresh!, at: m.createdAt }));
+      const t = e1rmTrend(ex as ExerciseId, pts).slice(-6);
+      if (t.length) maxes.push(`${exName(ex)} ${t.map((p) => `${day(p.at)} ${Math.round(p.kg)}`).join(', ')} kg`);
+    }
+    if (maxes.length) lines.push(`Estimated 1RM from bar speed (an estimate, oldest→newest): ${maxes.join('; ')}`);
   } else if (!focus) lines.push('', 'No analyses recorded yet.');
   if (d.workouts.length) {
     lines.push('', 'Recent workouts:');
