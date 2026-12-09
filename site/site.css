@@ -80,3 +80,4 @@ table.ex td::before{content:attr(data-k);display:block;font-size:13px;font-weigh
 tbody th{min-width:8em}
 }
 .credit{font-size:13px;color:var(--muted);margin-top:14px;max-width:760px}
+.block h3{font-family:var(--display);font-size:24px;margin:28px 0 10px}

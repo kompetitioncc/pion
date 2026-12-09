@@ -8,7 +8,8 @@ Analiza techniki ćwiczeń siłowych z nagrania telefonem. Użytkownik wybiera �
 - rysuje **wzorzec**: proporcje ciała użytkownika ustawione w poprawnej pozycji dla tej samej fazy ruchu,
 - przelicza piksele na centymetry ze wzrostu i podaje zakres ruchu, średnią prędkość koncentryczną (m/s), moc (W) i spadek prędkości w serii jako miarę zmęczenia,
 - dzieli nagranie na serie, przypisuje powtórzenia do stref prędkości i szacuje maksimum (1RM) z prędkości sztangi,
-- układa 4-tygodniowy plan (cel, dni w tygodniu, doświadczenie) z ciężarami liczonymi z tych szacunków, prowadzi dziennik treningów,
+- układa 4-tygodniowy plan (cel, dni w tygodniu, doświadczenie, wzorce ruchu, opcjonalnie schorzenia) z ciężarami liczonymi z tych szacunków, prowadzi dziennik treningów,
+- sprawdza postawę na stojąco z dwóch zdjęć (przesiew, nie diagnoza),
 - rysuje linie na prawdziwym nagraniu (także w trakcie analizy) i zapisuje wideo z liniami do udostępnienia (MP4, H.264),
 - wysyła trening siłowy do Stravy i pobiera z niej cardio do dziennika,
 - tworzy raport PDF z tabelą powtórzeń, wykresem przebiegu ruchu i kadrem z najniższego punktu każdego powtórzenia.
@@ -19,14 +20,17 @@ Jeśli model nie widzi wyraźnie nóg (np. talerz zasłania kolana przy martwym 
 
 ## Ćwiczenia
 
-| Ćwiczenie | Ujęcie | Co oceniamy |
-|---|---|---|
-| Przysiad | z boku, z przodu | głębokość (kąt uda do poziomu), tułów względem piszczeli, pięty, koślawienie kolan, przesunięcie bioder, tempo |
-| Martwy ciąg | z boku, pod kątem 30–45° | tor sztangi przy nogach, biodra nie uciekają przed sztangą, pełny wyprost, przeprost w górze, głowa, tempo opuszczania |
-| Martwy ciąg rumuński | z boku | zakres zawiasu, ugięcie kolan (zawias a przysiad), ciężar przy nogach, głowa, wyprost bioder, tempo |
-| Pompka | z boku | głębokość, linia ciała (opadanie lub unoszenie bioder), wyprost, tempo |
-| Wyciskanie nad głowę | z przodu, z boku | wyprost łokci, symetria rąk, przedramiona w pionie, wariant dolnej pozycji (bez karania), odchylenie tułowia, tor nad środkiem stopy, pomoc nóg, tempo opuszczania |
-| Wykrok | z boku, z przodu | głębokość, tułów, kolano nad stopą, tempo |
+12 ćwiczeń w 7 wzorcach ruchu:
+
+| Wzorzec | Ćwiczenia |
+|---|---|
+| przysiad | przysiad, przysiad przedni |
+| zawias biodrowy | martwy ciąg, martwy ciąg rumuński, hip thrust |
+| jedna noga | wykrok, przysiad bułgarski |
+| wypychanie | wyciskanie leżąc, pompka, wyciskanie nad głowę |
+| przyciąganie | wiosłowanie sztangą, podciąganie |
+
+Ujęcie i reguły każdego ćwiczenia są w tabeli na stronie (`npm run build:site`) i w aplikacji. Plan, schorzenia i postawa: `docs/PLANY.md`.
 
 Progi są w `src/engine/exercises.ts`, każda reguła ma wartość, ocenę i konkretną wskazówkę po polsku.
 

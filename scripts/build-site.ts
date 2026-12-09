@@ -127,11 +127,24 @@ ${exRows}
   <h2>Prędkość sztangi, szacowane maksimum i plan na 4 tygodnie</h2>
   <div class="prose">
     <p>Z prędkości pierwszych powtórzeń Pion szacuje, jakim procentem maksimum był ciężar, a z dwóch lub trzech serii z różnym obciążeniem liczy szacowane maksimum bez próby maksymalnej. Spadek prędkości w serii mówi, kiedy ją skończyć: przy treningu siły zwykle około 20%, przy budowaniu masy około 35%.</p>
-    <p>Plan na 4 tygodnie bierze te liczby i rozpisuje ciężary, serie i docelową prędkość na każdy dzień treningowy; czwarty tydzień jest lżejszy. Serie wyślesz do Stravy jako trening siłowy, a bieganie i rower ze Stravy trafiają do dziennika obok.</p>
+    <p>Plan na 4 tygodnie bierze te liczby i rozpisuje ciężary, serie i docelową prędkość na każdy dzień treningowy; czwarty tydzień jest lżejszy. Każdy wzorzec ruchu (przysiad, zawias biodrowy, jedna noga, wypychanie i przyciąganie) wraca co najmniej dwa razy w tygodniu, a liczba serii mieści się w zakresach z badań dla Twojego celu i doświadczenia. Średniozaawansowani dostają dni ciężkie, średnie i lekkie, początkujący stały schemat z rosnącym ciężarem. Serie wyślesz do Stravy jako trening siłowy, a bieganie i rower ze Stravy trafiają do dziennika obok.</p>
   </div>
   <div class="pair wide-left">
     <figure>${shot('plan', 'Pierwszy tydzień planu: trzy dni treningowe, przy każdym ćwiczeniu serie, powtórzenia w zapasie i docelowa prędkość sztangi, przycisk nagrania serii.')}<figcaption>Tydzień planu z docelową prędkością przy każdym ćwiczeniu.</figcaption></figure>
     <figure>${shot('velocity', 'Prędkość kolejnych powtórzeń jako paski, strefa prędkości, szacowany procent maksimum i rada o spadku prędkości.')}<figcaption>Prędkość powtórzeń i rada, kiedy skończyć serię.</figcaption></figure>
+  </div>
+</section>
+
+<section class="block" id="zdrowie">
+  <h2>Plan przy bólu pleców, kolan, barku, nadciśnieniu i w ciąży</h2>
+  <div class="prose">
+    <p>Przy tworzeniu planu możesz zaznaczyć przewlekły ból krzyża, ból kolana, ból barku, nadciśnienie albo ciążę. Plan zamienia wtedy ćwiczenia, które najmocniej obciążają dane miejsce: martwy ciąg z podłogi na hip thrust, wyciskanie nad głowę na pompki, a w ciąży ćwiczenia na plecach na wersje na stojąco. Zostawia więcej powtórzeń w zapasie, przy nadciśnieniu i w ciąży ogranicza ciężar, a przy kolanach proponuje rower zamiast biegania. Każda zmiana ma w planie powód i źródło.</p>
+    <p>To nie jest leczenie. Pion prosi, żeby pokazać plan lekarzowi lub fizjoterapeucie, i wypisuje objawy, przy których trzeba przerwać trening.</p>
+  </div>
+  <h3>Postawa ze zdjęć</h3>
+  <div class="prose">
+    <p>Dwa zdjęcia na stojąco, przodem lub tyłem i bokiem. Pion nanosi linię pionu i mierzy, o ile stopni jeden bark lub biodro jest niżej, czy kolana schodzą do środka, czy głowa jest wysunięta przed barki i czy kolana są w przeproście. Zdjęcia nie opuszczają telefonu i nie są zapisywane.</p>
+    <p>To przesiew, nie diagnoza. Jedno zdjęcie pokazuje kilka stopni błędu, a postawa na stojąco słabo przewiduje ból. Wynik mówi, co warto sprawdzić u fizjoterapeuty i jakie ćwiczenia dodać, a nie co jest „źle”.</p>
   </div>
 </section>
 
@@ -178,6 +191,8 @@ ${planRows}
     <dd>Model ogląda 15 klatek na sekundę nagrania. Na laptopie bez karty graficznej 30-sekundowa seria zajmuje około 50 sekund; z kartą graficzną, w tym w nowszych telefonach, zwykle mniej. Przed analizą zaznaczasz samą serię: odcięcie dojścia do sztangi i odkładania skraca czas w tej samej proporcji.</dd>
     <dt>Czy działa bez internetu?</dt>
     <dd>W aplikacji na iPhone'a i Androida analiza działa bez internetu, bo model jest w aplikacji. W przeglądarce połączenie jest potrzebne do wczytania aplikacji i modelu. Internet jest też potrzebny do zakupu i do Stravy.</dd>
+    <dt>Mam kontuzję. Czy mogę korzystać z Pion?</dt>
+    <dd>Plan uwzględnia kilka częstych schorzeń, ale nie ocenia przyczyny bólu. Po urazie, przy ostrym bólu albo drętwieniu najpierw lekarz lub fizjoterapeuta. Pion przyda się potem, żeby sprawdzać technikę ćwiczeń, które Ci zalecono.</dd>
     <dt>Czy Pion zastąpi trenera?</dt>
     <dd>Nie. Pion mierzy to, co widać na nagraniu, i porównuje z regułami techniki. Trener widzi więcej: historię kontuzji, zmęczenie, cel. Raport PDF i wideo z liniami są po to, żeby było o czym z nim rozmawiać.</dd>
   </dl>
