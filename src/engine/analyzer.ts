@@ -271,8 +271,29 @@ export class Analyzer {
     return out;
   }
 
+  /**
+   * Starting position of a rep, as the per-landmark median of the near-still frames around its start.
+   * One frame carries several pixels of landmark jitter, which small measures (heels, bar drift) can't afford.
+   */
+  private refPose(start: number): Pose | null {
+    const own = this.frames[start]?.pose;
+    const near: Pose[] = [];
+    for (let i = Math.max(0, start - 8); i <= Math.min(this.frames.length - 1, start + 2); i++) {
+      const f = this.frames[i];
+      if (f.pose && (f.p ?? 0) < 0.15) near.push(f.pose);
+    }
+    if (near.length < 3) return own ?? this.frames.find((f) => f.pose)?.pose ?? null;
+    const base = own ?? near[0];
+    return base.map((lm, k) => ({
+      ...lm,
+      x: median(near.map((q) => q[k].x)),
+      y: median(near.map((q) => q[k].y)),
+      v: median(near.map((q) => q[k].v)),
+    }));
+  }
+
   private grade(start: number, end: number, a: number, b: number, ecc: number, con: number, liveOnly: boolean): RuleResult[] {
-    const ref = this.frames[start].pose ?? this.frames.find((f) => f.pose)?.pose;
+    const ref = this.refPose(start);
     if (!ref) return [];
     const out: RuleResult[] = [];
     for (const r of this.applicable()) {
@@ -461,7 +482,11 @@ function summarize(
   findings.sort((x, y) => (y.bad * 2 + y.warn) - (x.bad * 2 + x.warn));
 
   const warnings: string[] = [];
-  const missing = frames.filter((f) => !f.pose).length / (frames.length || 1);
+  // empty frames before the athlete steps in or after they walk off are normal; count gaps inside the set
+  const first = frames.findIndex((f) => f.pose);
+  const last = frames.length - 1 - [...frames].reverse().findIndex((f) => f.pose);
+  const inside = first >= 0 ? frames.slice(first, last + 1) : frames;
+  const missing = inside.filter((f) => !f.pose).length / (inside.length || 1);
   if (missing > 0.2) warnings.push(`Na ${Math.round(missing * 100)}% klatek nie widać całej sylwetki. Odsuń telefon lub popraw oświetlenie.`);
   if (!ex.views.includes(ctx.view)) {
     warnings.push(
