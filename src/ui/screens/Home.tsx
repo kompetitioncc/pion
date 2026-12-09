@@ -33,9 +33,9 @@ export function Home() {
             <div className="small muted">
               {nd.today ? 'Dziś w planie' : `Następny trening: ${new Date(nd.day.date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })}`}
             </div>
-            <h3 style={{ marginTop: 4 }}>
+            <h2 className="as-h3" style={{ marginTop: 4 }}>
               Tydzień {nd.day.week}, dzień {nd.day.day}
-            </h3>
+            </h2>
             <p className="small" style={{ marginTop: 4 }}>
               {nd.day.items.map((i) => `${i.ex === 'cardio' ? 'Cardio' : EXERCISES[i.ex].name} ${itemText(i)}`).join('  ·  ')}
             </p>
@@ -45,7 +45,7 @@ export function Home() {
       ) : (
         <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
           <div>
-            <h3>Plan treningowy na 4 tygodnie</h3>
+            <h2 className="as-h3">Plan treningowy na 4 tygodnie</h2>
             <p className="small muted" style={{ marginTop: 4 }}>
               Ciężary, serie i docelowa prędkość sztangi, liczone z Twoich nagrań.
             </p>
@@ -54,6 +54,7 @@ export function Home() {
         </button>
       )}
 
+      <h2 className="sr-only">Ćwiczenia</h2>
       <div className="ex-grid">
         {EXERCISE_LIST.map((e) => (
           <button key={e.id} className="card" onClick={() => go({ name: 'setup', ex: e.id })}>

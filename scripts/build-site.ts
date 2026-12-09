@@ -1,7 +1,7 @@
 // Sales site: static HTML built from the same data as the app (exercises and their rules, the plan
 // table, the terms and privacy policy), so the page can't promise what the app doesn't do.
 // Usage: npm run build:site  → dist-site/ (index, regulamin, prywatnosc, the app itself under app/)
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLAN_ROWS, PRICE, TRIAL_DAYS } from '../src/billing/plans';
 import { EXERCISE_LIST } from '../src/engine/exercises';
@@ -12,13 +12,25 @@ const root = join(__dirname, '..');
 const out = join(root, 'dist-site');
 const env = (k: string) => (process.env[k] ?? '').trim();
 const STORE = { ios: env('SITE_APPSTORE_URL'), android: env('SITE_PLAY_URL') };
+/** Public address, e.g. https://pion.app (no trailing slash). Needed for canonical links, share previews and the sitemap. */
+const SITE = env('SITE_URL').replace(/\/+$/, '');
 const op = operator();
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Screenshot as <picture>: WebP with PNG fallback, real pixel size halved (shots are taken at 2x), lazy unless above the fold. */
+function shot(name: string, alt: string, eager = false): string {
+  const png = readFileSync(join(root, 'site', 'img', `${name}.png`));
+  const w = Math.round(png.readUInt32BE(16) / 2), h = Math.round(png.readUInt32BE(20) / 2);
+  const webp = existsSync(join(root, 'site', 'img', `${name}.webp`));
+  const img = `<img src="img/${name}.png" width="${w}" height="${h}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="${esc(alt)}">`;
+  return webp ? `<picture><source srcset="img/${name}.webp" type="image/webp">${img}</picture>` : img;
+}
+
 const VIEW: Record<string, string> = { side: 'z boku', front: 'z przodu', oblique: 'pod kątem 30–45°' };
 
-function page(title: string, description: string, body: string): string {
+function page(title: string, description: string, body: string, path = ''): string {
+  const abs = (p: string) => (SITE ? `${SITE}/${p}` : p);
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -28,7 +40,11 @@ function page(title: string, description: string, body: string): string {
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:image" content="img/score.png">
+${SITE ? `<link rel="canonical" href="${abs(path)}">\n<meta property="og:url" content="${abs(path)}">\n` : ''}<meta property="og:type" content="website">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:site_name" content="Pion">
+<meta property="og:image" content="${abs('img/score.png')}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e43d8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
@@ -64,6 +80,16 @@ function home(): string {
     'Pion: technika i prędkość sztangi z nagrania telefonem',
     'Nagraj serię przysiadów, martwego ciągu lub wyciskania. Pion liczy powtórzenia, mierzy kąty, tempo i prędkość w m/s, rysuje linie na Twoim wideo. Analiza działa na telefonie.',
     `<main>
+<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Pion',
+      applicationCategory: 'SportsApplication',
+      operatingSystem: 'iOS, Android, przeglądarka',
+      inLanguage: 'pl',
+      offers: { '@type': 'Offer', price: PRICE.replace(/[^\d,]/g, '').replace(',', '.'), priceCurrency: 'PLN' },
+      ...(op ? { publisher: { '@type': 'Organization', name: op.name } } : {}),
+    }).replace(/</g, '\\u003c')}</script>
 <section class="hero">
   <div>
     <h1>Technika i prędkość sztangi z jednego nagrania telefonem</h1>
@@ -71,7 +97,7 @@ function home(): string {
     <p class="cta"><a class="btn primary" href="app/">Otwórz Pion w przeglądarce</a> <a href="#cennik">Plan darmowy i cena Pro</a></p>
     ${stores.length ? `<p class="stores">${stores.join(' · ')}</p>` : ''}
   </div>
-  <figure class="shot"><img src="img/score.png" width="1100" alt="Raport przykładowej serii przysiadów w Pion: ocena serii na 100, liczba powtórzeń, tempo, średnia prędkość, spadek prędkości, zakres ruchu i moc, a pod spodem ocena każdego powtórzenia."></figure>
+  <figure class="shot">${shot('score', 'Raport przykładowej serii przysiadów w Pion: ocena serii na 100, liczba powtórzeń, tempo, średnia prędkość, spadek prędkości, zakres ruchu i moc, a pod spodem ocena każdego powtórzenia.', true)}</figure>
 </section>
 
 <section class="block">
@@ -81,8 +107,8 @@ function home(): string {
     <p>Pod oceną jest przebieg ruchu w czasie, z polami w kolorze oceny każdego powtórzenia, i tabela: tempo zejścia, pauzy i wstawania, zakres ruchu w centymetrach, prędkość i moc. Raport zapiszesz jako PDF, a wideo z liniami jako film do wysłania trenerowi.</p>
   </div>
   <div class="pair">
-    <figure><img src="img/timeline.png" alt="Wykres wysokości bioder w czasie dla sześciu powtórzeń przysiadu; każde powtórzenie ma pole w kolorze swojej oceny, przerywana linia oznacza docelową głębokość."><figcaption>Wysokość bioder w czasie: sześć przysiadów, ostatnie dwa płytsze i gorzej ocenione.</figcaption></figure>
-    <figure><img src="img/table.png" alt="Tabela powtórzeń: numer, ocena, tempo zejścia, pauzy i wstawania, zakres ruchu w centymetrach, prędkość w m/s, moc w watach i najważniejsza uwaga."><figcaption>Tabela powtórzeń z najważniejszą uwagą do każdego.</figcaption></figure>
+    <figure>${shot('timeline', 'Wykres wysokości bioder w czasie dla sześciu powtórzeń przysiadu; każde powtórzenie ma pole w kolorze swojej oceny, przerywana linia oznacza docelową głębokość.')}<figcaption>Wysokość bioder w czasie: sześć przysiadów, ostatnie dwa płytsze i gorzej ocenione.</figcaption></figure>
+    <figure>${shot('table', 'Tabela powtórzeń: numer, ocena, tempo zejścia, pauzy i wstawania, zakres ruchu w centymetrach, prędkość w m/s, moc w watach i najważniejsza uwaga.')}<figcaption>Tabela powtórzeń z najważniejszą uwagą do każdego.</figcaption></figure>
   </div>
 </section>
 
@@ -104,8 +130,8 @@ ${exRows}
     <p>Plan na 4 tygodnie bierze te liczby i rozpisuje ciężary, serie i docelową prędkość na każdy dzień treningowy; czwarty tydzień jest lżejszy. Serie wyślesz do Stravy jako trening siłowy, a bieganie i rower ze Stravy trafiają do dziennika obok.</p>
   </div>
   <div class="pair wide-left">
-    <figure><img src="img/plan.png" alt="Pierwszy tydzień planu: trzy dni treningowe, przy każdym ćwiczeniu serie, powtórzenia w zapasie i docelowa prędkość sztangi, przycisk nagrania serii."><figcaption>Tydzień planu z docelową prędkością przy każdym ćwiczeniu.</figcaption></figure>
-    <figure><img src="img/velocity.png" alt="Prędkość kolejnych powtórzeń jako paski, strefa prędkości, szacowany procent maksimum i rada o spadku prędkości."><figcaption>Prędkość powtórzeń i rada, kiedy skończyć serię.</figcaption></figure>
+    <figure>${shot('plan', 'Pierwszy tydzień planu: trzy dni treningowe, przy każdym ćwiczeniu serie, powtórzenia w zapasie i docelowa prędkość sztangi, przycisk nagrania serii.')}<figcaption>Tydzień planu z docelową prędkością przy każdym ćwiczeniu.</figcaption></figure>
+    <figure>${shot('velocity', 'Prędkość kolejnych powtórzeń jako paski, strefa prędkości, szacowany procent maksimum i rada o spadku prędkości.')}<figcaption>Prędkość powtórzeń i rada, kiedy skończyć serię.</figcaption></figure>
   </div>
 </section>
 
@@ -141,7 +167,9 @@ ${planRows}
     <dt>Jaki telefon albo komputer jest potrzebny?</dt>
     <dd>iPhone z iOS 13 lub nowszym, telefon z Androidem 5.1 lub nowszym, albo aktualna przeglądarka z włączonym WebGL. Nagrania możesz też analizować na komputerze: wgrywasz film nagrany telefonem.</dd>
     <dt>Gdzie postawić telefon?</dt>
-    <dd>Zwykle z boku, na wysokości kolan lub bioder, 3–4 m od Ciebie, z całą sylwetką w kadrze. Przy martwym ciągu lekko z przodu, pod kątem 30–45°, żeby talerz nie zasłaniał nóg. Przed nagraniem aplikacja pokazuje ustawienie dla wybranego ćwiczenia.</dd>
+    <dd>Zwykle z boku, na wysokości bioder, 2,5–3 m od Ciebie, z całą sylwetką i stopami w kadrze. Przy martwym ciągu lekko z przodu, pod kątem 30–45°, na wysokości kolan i 3–4 m od sztangi, żeby talerz nie zasłaniał nóg. Przed nagraniem aplikacja pokazuje ustawienie dla wybranego ćwiczenia.</dd>
+    <dt>Jak długo trwa analiza?</dt>
+    <dd>Model ogląda 15 klatek na sekundę nagrania. Na laptopie bez karty graficznej 30-sekundowa seria zajmuje około 50 sekund; z kartą graficzną, w tym w nowszych telefonach, zwykle mniej. Przed analizą zaznaczasz samą serię: odcięcie dojścia do sztangi i odkładania skraca czas w tej samej proporcji.</dd>
     <dt>Czy działa bez internetu?</dt>
     <dd>W aplikacji na iPhone'a i Androida analiza działa bez internetu, bo model jest w aplikacji. W przeglądarce połączenie jest potrzebne do wczytania aplikacji i modelu. Internet jest też potrzebny do zakupu i do Stravy.</dd>
     <dt>Czy Pion zastąpi trenera?</dt>
@@ -152,20 +180,25 @@ ${planRows}
   );
 }
 
-function legal(d: LegalDoc): string {
+function legal(d: LegalDoc, file: string): string {
   const body = `<main class="legal">
 <h1>${esc(d.title)}</h1>
 <p class="lead">${esc(d.lede)}</p>
 ${d.sections.map((s) => `<section><h2>${esc(s.h)}</h2>${s.p.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`).join('\n')}
 </main>`;
-  return page(`${d.title}: Pion`, d.lede, body);
+  return page(`${d.title}: Pion`, d.lede, body, file);
 }
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'fonts'), { recursive: true });
 writeFileSync(join(out, 'index.html'), home());
-writeFileSync(join(out, 'regulamin.html'), legal(terms()));
-writeFileSync(join(out, 'prywatnosc.html'), legal(privacy()));
+writeFileSync(join(out, 'regulamin.html'), legal(terms(), 'regulamin.html'));
+writeFileSync(join(out, 'prywatnosc.html'), legal(privacy(), 'prywatnosc.html'));
+if (SITE) {
+  writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /app/\nSitemap: ${SITE}/sitemap.xml\n`);
+  const urls = ['', 'regulamin.html', 'prywatnosc.html'].map((u) => `  <url><loc>${SITE}/${u}</loc></url>`).join('\n');
+  writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+}
 cpSync(join(root, 'site', 'site.css'), join(out, 'site.css'));
 cpSync(join(root, 'site', 'img'), join(out, 'img'), { recursive: true });
 cpSync(join(root, 'public', 'icon.svg'), join(out, 'icon.svg'));

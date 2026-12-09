@@ -15,7 +15,10 @@ const out = process.argv[2] || 'site/img';
     const el = p.locator(sel).first();
     await el.scrollIntoViewIfNeeded();
     await p.waitForTimeout(300);
-    await el.screenshot({ path: `${out}/${name}.png` });
+    // a margin around the element, so borders and big numbers are not cut at the edge
+    const box = await el.boundingBox();
+    const pad = 16, sx = await p.evaluate(() => scrollX), sy = await p.evaluate(() => scrollY);
+    await p.screenshot({ path: `${out}/${name}.png`, fullPage: true, clip: { x: box.x + sx - pad, y: box.y + sy - pad, width: box.width + 2 * pad, height: box.height + 2 * pad } });
   };
   await shot('.stage .side', 'score');
   await shot('section.section:has(h2:has-text("w czasie"))', 'timeline');
@@ -32,5 +35,22 @@ const out = process.argv[2] || 'site/img';
   await m.waitForSelector('.card');
   await m.waitForTimeout(500);
   await m.screenshot({ path: `${out}/phone-home.png` });
+  // WebP copies for the site, encoded by the browser itself (no image library needed)
+  const fs = require('fs');
+  const enc = await b.newPage();
+  for (const f of fs.readdirSync(out).filter((n) => n.endsWith('.png'))) {
+    const src = 'data:image/png;base64,' + fs.readFileSync(`${out}/${f}`).toString('base64');
+    const webp = await enc.evaluate(async (src) => {
+      const im = new Image();
+      im.src = src;
+      await im.decode();
+      const c = document.createElement('canvas');
+      c.width = im.naturalWidth;
+      c.height = im.naturalHeight;
+      c.getContext('2d').drawImage(im, 0, 0);
+      return c.toDataURL('image/webp', 0.86).split(',')[1];
+    }, src);
+    fs.writeFileSync(`${out}/${f.replace(/\.png$/, '.webp')}`, Buffer.from(webp, 'base64'));
+  }
   await b.close();
 })();

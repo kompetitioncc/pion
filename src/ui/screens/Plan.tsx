@@ -58,7 +58,7 @@ function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; 
           const ok = done.has(key);
           return (
             <div className="lift" key={k}>
-              <span className={`tick${ok ? ' on' : ''}`} aria-label={ok ? 'zrobione' : 'do zrobienia'}>
+              <span className={`tick${ok ? ' on' : ''}`} role="img" aria-label={ok ? 'zrobione' : 'do zrobienia'}>
                 {ok ? '✓' : ''}
               </span>
               <div className="lift-t">
@@ -234,7 +234,6 @@ export function Plan() {
                 key={w}
                 role="tab"
                 aria-selected={week === w}
-                aria-pressed={week === w}
                 onClick={() => (w > 1 && !sub.active ? paywall('Pełny plan na 4 tygodnie jest w planie Pro.') : setWeek(w))}
               >
                 Tydzień {w}
@@ -243,6 +242,7 @@ export function Plan() {
               </button>
             ))}
           </div>
+          <h2 className="sr-only">Tydzień {week}</h2>
           <div className="days">
             {p.days
               .filter((d) => d.week === week)

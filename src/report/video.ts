@@ -86,7 +86,10 @@ export async function exportVideo(
       error: (e) => (failure = e),
     });
     enc.configure(config);
-    const dur = v.duration || 1;
+    // the analysed part only: a trimmed clip exports without the walk-in and walk-out
+    const from = an.frames.length ? an.frames[0].t : 0;
+    const to = an.frames.length ? an.frames[an.frames.length - 1].t : v.duration || 1;
+    const dur = Math.max(0.1, to - from);
     let n = 0;
     await readFrames(
       {
@@ -95,6 +98,8 @@ export async function exportVideo(
         fps: FPS,
         canvas,
         signal,
+        from,
+        to,
         onFrame: async (t) => {
           if (failure) throw failure;
           drawOverlayAt(g, an, t, { ...o, scale });
@@ -103,7 +108,7 @@ export async function exportVideo(
           enc.encode(frame, { keyFrame: n % (FPS * 2) === 0 });
           frame.close();
           n++;
-          onProgress(Math.min(1, t / dur));
+          onProgress(Math.min(1, (t - from) / dur));
           while (enc.encodeQueueSize > 4) await new Promise((r) => enc.addEventListener('dequeue', r, { once: true }));
         },
       },

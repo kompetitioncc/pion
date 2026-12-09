@@ -60,6 +60,7 @@ export function Process() {
         if (L?.pose && p.vw) drawPose(g, L.pose, ex, L.ctx, L.segs, L.ghost, { scale: c.width / p.vw });
       },
       ac.signal,
+      pending.range,
     )
       .then(async ({ analysis, thumbs }) => {
         const id = newId();

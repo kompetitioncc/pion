@@ -95,6 +95,7 @@ export async function processVideo(
   profile: Profile,
   onProgress: (p: Progress, frame: HTMLCanvasElement) => void,
   signal: AbortSignal,
+  range?: { from: number; to: number },
 ): Promise<{ analysis: Analysis; thumbs: string[]; source: SourceKind }> {
   const v = await openVideo(url);
   const small = document.createElement('canvas');
@@ -103,9 +104,12 @@ export async function processVideo(
   const det = await loadDetector(q.get('model') === 'lite' ? 'lite' : 'full', (got, total) => onProgress({ stage: 'model', done: got, total }, small));
   const dur = v.duration;
   if (!Number.isFinite(dur) || dur <= 0) throw new Error('Nie udało się odczytać długości nagrania.');
-  if (dur > 180) throw new Error('Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.');
-  const fps = Number(q.get('fps')) || fpsFor(dur);
-  const total = Math.max(1, Math.floor(dur * fps));
+  const from = Math.max(0, Math.min(range?.from ?? 0, dur)), to = Math.min(dur, Math.max(from, range?.to ?? dur));
+  const len = to - from;
+  if (len > 180) throw new Error(range ? 'Wybrany fragment jest dłuższy niż 3 minuty. Zostaw w nim jedną serię.' : 'Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.');
+  if (len < 1) throw new Error('Wybrany fragment jest krótszy niż sekunda.');
+  const fps = Number(q.get('fps')) || fpsFor(len);
+  const total = Math.max(1, Math.floor(len * fps));
   const w = v.videoWidth, h = v.videoHeight;
   // the model works at 256 px internally: a 640 px frame is plenty and cheap to upload
   const k = Math.min(1, 640 / Math.max(w, h));
@@ -144,6 +148,7 @@ export async function processVideo(
       fps,
       canvas: small,
       signal,
+      ...(range ? { from, to } : {}),
       onFrame: (t) => {
         const m = skipOn ? moved() : Infinity;
         let pose: Pose | null;
@@ -184,7 +189,16 @@ export async function processVideo(
   if (q.has('debug')) (window as unknown as { __pion: unknown }).__pion = { raw, ctx, w, h };
   const an = new Analyzer(exercise, { ...ctx, profile });
   for (const r of raw) an.push(r.t, r.pose, w, h);
-  const analysis = an.finish();
+  let analysis = an.finish();
+  // second pass with the body scale taken from the set itself (the first pass also saw the walk-in);
+  // it only re-reads the poses already found, so it costs milliseconds
+  const leg = an.setLeg;
+  if (leg > 0 && Math.abs(leg / (an.context.legLen || leg) - 1) > 0.02) {
+    const an2 = new Analyzer(exercise, { ...ctx, profile, legLen: leg });
+    for (const r of raw) an2.push(r.t, r.pose, w, h);
+    const second = an2.finish();
+    if (second.reps.length) analysis = second;
+  }
 
   // one still per rep, at its turning point, with the skeleton drawn on it
   const thumbs: string[] = [];

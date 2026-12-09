@@ -104,7 +104,7 @@ function Body({ p, cls, w, weight }: { p: Record<string, Pt>; cls: string; w: nu
 
 export const targetOf = (id: ExerciseId) => FIGS[id].arc.text;
 
-export function Figure({ id }: { id: ExerciseId }) {
+function frame(id: ExerciseId) {
   const f = FIGS[id];
   const a = f.front ? frontPose(f.start) : pose(f.start, f.rear?.start);
   const b = f.front ? frontPose(f.turn) : pose(f.turn, f.rear?.turn);
@@ -112,6 +112,17 @@ export function Figure({ id }: { id: ExerciseId }) {
   const pad = 0.12;
   const x0 = Math.min(...pts.map((p) => p.x)) - pad, x1 = Math.max(...pts.map((p) => p.x)) + pad;
   const y0 = Math.min(...pts.map((p) => p.y)) - pad, y1 = 0.06;
+  return { f, a, b, x0, x1, y0, y1 };
+}
+
+/** Width / height of the drawing, so a container can size itself to it (a push-up is wide and low). */
+export const figAspect = (id: ExerciseId) => {
+  const { x0, x1, y0, y1 } = frame(id);
+  return (x1 - x0) / (y1 - y0);
+};
+
+export function Figure({ id }: { id: ExerciseId }) {
+  const { f, a, b, x0, x1, y0, y1 } = frame(id);
   const arcAt = f.arc.at === 'knee' ? b.knee : f.arc.at === 'hip' ? b.hip : b.el;
   const w = (x1 - x0) * 0.022;
   return (

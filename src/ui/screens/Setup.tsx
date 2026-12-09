@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import type { ExerciseId } from '../../engine/types';
-import { getLoad, getProfile, setLoad, setProfile } from '../../store/prefs';
-import { CameraPlan, Figure, targetOf } from '../Figure';
+import { getKeepVideo, getLoad, getProfile, setLoad, setProfile } from '../../store/prefs';
+import { CameraPlan, Figure, figAspect, targetOf } from '../Figure';
 import { Icon } from '../icons';
 
 const num = (s: string, lo: number, hi: number) => {
@@ -37,7 +37,7 @@ export function Setup({ ex }: { ex: ExerciseId }) {
     if (!f || !valid) return;
     if (!gate()) return;
     setPending({ url: URL.createObjectURL(f), file: f, ex, profile: profile(), name: f.name });
-    go({ name: 'process' });
+    go({ name: 'trim' });
   };
 
   const front = e.views[0] === 'front';
@@ -50,7 +50,7 @@ export function Setup({ ex }: { ex: ExerciseId }) {
         <div>
           <h1>{e.name}</h1>
           <p className="lede muted" style={{ marginTop: 8 }}>{e.short}</p>
-          <div className="fig-big" style={{ marginTop: 20 }}>
+          <div className="fig-big" style={{ marginTop: 20, aspectRatio: String(Math.max(1, figAspect(ex) * 0.9)) }}>
             <Figure id={ex} />
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>
@@ -59,7 +59,7 @@ export function Setup({ ex }: { ex: ExerciseId }) {
           <div className="how">
             <CameraPlan front={front} dist={ex === 'pushup' ? '2 m' : front ? '2,5 m' : '2,5–3 m'} />
             <div>
-              <h3>Ustawienie telefonu</h3>
+              <h2 className="as-h3">Ustawienie telefonu</h2>
               <p className="muted" style={{ marginTop: 4 }}>{e.camera}</p>
             </div>
           </div>
@@ -110,7 +110,9 @@ export function Setup({ ex }: { ex: ExerciseId }) {
           </div>
           <input ref={file} type="file" accept="video/*" hidden onChange={(x) => pick(x.target.files?.[0])} />
           <p className="fine">
-            Analiza działa w całości na tym urządzeniu. Wideo nie jest nigdzie wysyłane ani zapisywane. Najlepiej sprawdza się nagranie jednej serii, do 3 minut.
+            Analiza działa w całości na tym urządzeniu, nagranie nie jest nigdzie wysyłane.{' '}
+            {getKeepVideo() ? 'Zostaje w pamięci aplikacji, żeby raport mógł pokazać linie na wideo; wyłączysz to w Koncie.' : 'Nie zapisujemy go: w raporcie zostaje szkielet ruchu i kadry powtórzeń.'}{' '}
+            Najlepiej sprawdza się nagranie jednej serii, do 3 minut.
           </p>
         </form>
       </div>

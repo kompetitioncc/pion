@@ -18,6 +18,9 @@ export interface FrameJob {
   canvas: HTMLCanvasElement; // frames are drawn here, upright, at canvas size
   onFrame: (t: number) => void | Promise<void>; // called right after a frame is drawn; awaited where the source can wait
   signal: AbortSignal;
+  /** Only this part of the clip, in player seconds (the user trimmed the walk-in and walk-out). */
+  from?: number;
+  to?: number;
 }
 
 const abortErr = () => new DOMException('Przerwano', 'AbortError');
@@ -142,10 +145,11 @@ async function viaWebCodecs(job: FrameJob): Promise<void> {
   // player time = media time - edit start + lead-in; frames outside the shown range are skipped,
   // so times match the <video> element and the overlay stays in sync on trimmed clips
   const t0 = edit ? edit.start - edit.delay : Math.min(...samples.slice(0, 32).map((s) => s.cts / s.timescale));
-  const tEnd = edit?.len ? edit.delay + edit.len : Infinity;
+  const from = job.from ?? 0;
+  const tEnd = Math.min(edit?.len ? edit.delay + edit.len : Infinity, job.to ?? Infinity);
   const step = 1 / job.fps;
   const slack = step * 0.3;
-  let next = 0;
+  let next = from;
   const queue: VideoFrame[] = [];
   let failure: unknown = null;
   let wake: (() => void) | null = null;
@@ -166,7 +170,9 @@ async function viaWebCodecs(job: FrameJob): Promise<void> {
   });
   dec.configure(config);
   dec.addEventListener('dequeue', poke);
+  // start decoding at the last key frame at or before the trim start
   let si = 0;
+  if (from > 0) for (let i = 0; i < samples.length; i++) if (samples[i].is_sync && samples[i].cts / samples[i].timescale - t0 <= from) si = i;
   let drawn = 0;
   let flushed = false;
   let drained = false;
@@ -208,6 +214,10 @@ async function viaWebCodecs(job: FrameJob): Promise<void> {
         continue;
       }
       const t = f.timestamp / 1e6 - t0;
+      if (job.to !== undefined && t > job.to + 0.001) {
+        f.close();
+        break; // past the trim end: no need to decode the rest
+      }
       if (t < -0.001 || t > tEnd + 0.001) {
         f.close();
         continue;
@@ -235,9 +245,10 @@ async function viaPlayback(job: FrameJob): Promise<void> {
   const g = job.canvas.getContext('2d')!;
   const step = 1 / job.fps;
   const slack = step * 0.3;
-  let next = 0;
+  const from = job.from ?? 0, to = job.to ?? Infinity;
+  let next = from;
   let cost = 0; // ms spent per frame, smoothed
-  await seek(v, 0);
+  await seek(v, from);
   v.playbackRate = 1;
   await new Promise<void>((resolve, reject) => {
     let stalled = setTimeout(() => reject(new Error('playback stalled')), 8000);
@@ -252,6 +263,11 @@ async function viaPlayback(job: FrameJob): Promise<void> {
         return;
       }
       const t = meta.mediaTime;
+      if (t > to + 0.001) {
+        v.pause();
+        resolve();
+        return;
+      }
       if (t + slack >= next) {
         const a = performance.now();
         g.drawImage(v, 0, 0, job.canvas.width, job.canvas.height);
@@ -275,8 +291,8 @@ async function viaPlayback(job: FrameJob): Promise<void> {
 async function viaSeeking(job: FrameJob): Promise<void> {
   const v = job.video;
   const g = job.canvas.getContext('2d')!;
-  const n = Math.max(1, Math.floor(v.duration * job.fps));
-  for (let i = 0; i < n; i++) {
+  const n = Math.max(1, Math.floor(Math.min(v.duration, job.to ?? Infinity) * job.fps));
+  for (let i = Math.ceil((job.from ?? 0) * job.fps - 1e-6); i < n; i++) {
     if (job.signal.aborted) throw abortErr();
     const t = i / job.fps;
     await seek(v, t);

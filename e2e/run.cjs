@@ -18,6 +18,21 @@ const [,, video, ex = 'Przysiad', out = '/tmp/shots', w = '1280', h = '860'] = p
     await p.waitForSelector('#f-h');
     await p.screenshot({ path: `${out}/setup.png`, fullPage: true });
     await p.setInputFiles('input[type=file]', video);
+    // longer clips open the trim screen first; TRIM="13,43" keeps only that part (seconds)
+    await p.waitForSelector('.trim, .screen canvas', { timeout: 30000 });
+    if (await p.locator('.trim').count()) {
+      await p.waitForFunction(() => Number(document.querySelector('#trim-pos')?.getAttribute('max')) > 1);
+      if (process.env.TRIM) {
+        const [a, z] = process.env.TRIM.split(',').map(Number);
+        await p.locator('#trim-pos').fill(String(z));
+        await p.click('text=Koniec tutaj');
+        await p.locator('#trim-pos').fill(String(a));
+        await p.click('text=Początek tutaj');
+        console.log('trim:', await p.locator('.side p', { hasText: /^Fragment/ }).innerText());
+      }
+      await p.screenshot({ path: `${out}/trim.png` });
+      await p.click('button:has-text("Analizuj")');
+    }
     const t0 = Date.now();
     await p.waitForTimeout(6000);
     await p.screenshot({ path: `${out}/process.png` });

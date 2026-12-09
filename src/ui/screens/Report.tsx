@@ -539,7 +539,7 @@ export function Report({ id }: { id: string }) {
           </>)}
           {a.reps.length > 0 && (
             <div>
-              <h3 style={{ marginBottom: 10 }}>Powtórzenia</h3>
+              <h2 className="as-h3" style={{ marginBottom: 10 }}>Powtórzenia</h2>
               <div className="reps-wrap">
                 <div className="reps" role="group" aria-label="Ocena kolejnych powtórzeń">
                   {a.reps.map((r, i) => (
@@ -715,7 +715,7 @@ export function Report({ id }: { id: string }) {
         <section className="section">
           <h2 style={{ marginBottom: 16 }}>Tabela powtórzeń</h2>
           <div className="tablewrap">
-            <table className="stack">
+            <table className="stack reps-t">
               <thead>
                 <tr>
                   <th>Nr</th>
@@ -732,8 +732,8 @@ export function Report({ id }: { id: string }) {
                   const w = [...r.rules].sort((x, y) => (x.status === 'bad' ? -2 : x.status === 'warn' ? -1 : 0) - (y.status === 'bad' ? -2 : y.status === 'warn' ? -1 : 0))[0];
                   return (
                     <tr key={r.n}>
-                      <td data-l="Nr">{r.n}</td>
-                      <td data-l="Ocena">
+                      <td data-l="Nr" className="nr">{r.n}</td>
+                      <td data-l="Ocena" className="sc">
                         <span className={`score-pill ${scoreClass(r.score)}`} style={{ fontSize: 20 }}>
                           {r.score}
                         </span>
@@ -755,7 +755,7 @@ export function Report({ id }: { id: string }) {
       {s.thumbs.length > 0 && (
         <section className="section">
           <h2 style={{ marginBottom: 16 }}>{ex.firstHalf === 'con' ? 'Górny punkt' : 'Najniższy punkt'} każdego powtórzenia</h2>
-          <div className="stills">
+          <div className="stills" tabIndex={0} role="region" aria-label="Kadry z kolejnych powtórzeń, przewijane w poziomie">
             {s.thumbs.map((src, i) => (
               <figure key={i}>
                 <img src={src} alt={`Powtórzenie ${i + 1}`} />

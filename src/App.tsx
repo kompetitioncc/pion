@@ -15,10 +15,12 @@ import { Plan as PlanScreen } from './ui/screens/Plan';
 import { Process } from './ui/screens/Process';
 import { Report } from './ui/screens/Report';
 import { Setup } from './ui/screens/Setup';
+import { Trim } from './ui/screens/Trim';
 
 export type Route =
   | { name: 'home' }
   | { name: 'setup'; ex: ExerciseId }
+  | { name: 'trim' }
   | { name: 'process' }
   | { name: 'live'; ex: ExerciseId; profile: Profile }
   | { name: 'report'; id: string }
@@ -34,6 +36,8 @@ export interface Pending {
   ex: ExerciseId;
   profile: Profile;
   name: string;
+  /** Part of the clip to analyse, in seconds; the whole clip when absent. */
+  range?: { from: number; to: number };
 }
 
 interface AppCtx {
@@ -164,6 +168,7 @@ export function App() {
         <main className="main">
           {route.name === 'home' && <Home />}
           {route.name === 'setup' && <Setup ex={route.ex} />}
+          {route.name === 'trim' && <Trim />}
           {route.name === 'process' && <Process />}
           {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
           {route.name === 'report' && <Report id={route.id} />}
