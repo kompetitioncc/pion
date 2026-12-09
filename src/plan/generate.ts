@@ -10,6 +10,7 @@
 import { EXERCISES, type Pattern } from '../engine/exercises';
 import type { ExerciseId } from '../engine/types';
 import { LIFTS, roundLoad, VL_STOP, type Goal } from '../engine/vbt';
+import { rulesFor, swapExercises, type Condition, type Rules, type Swap } from './conditions';
 
 export type Level = 'pocz' | 'sredni' | 'zaaw';
 export type Intensity = 'ciezki' | 'sredni' | 'lekki';
@@ -24,6 +25,8 @@ export interface PlanInput {
   lastLoad: Partial<Record<ExerciseId, number>>;
   /** Monday of the first week, local midnight, ms. */
   start: number;
+  /** Health conditions: swaps, effort limits and notes (src/plan/conditions.ts). */
+  conditions?: Condition[];
 }
 
 export interface PlanItem {
@@ -66,6 +69,10 @@ export interface TrainingPlan {
   dropped?: ExerciseId[];
   /** Hard sets per region in a regular (not lighter) week. */
   weekly?: Record<Region, number>;
+  /** Lifts replaced or left out because of a health condition. */
+  swaps?: Swap[];
+  /** Condition notes shown once above the plan. */
+  health?: string[];
 }
 
 export type Region = 'nogi' | 'pchanie' | 'ciagniecie';
@@ -165,14 +172,22 @@ function restOf(goal: Goal, main: boolean): number {
 
 interface Pick { ex: ExerciseId; main: boolean; intensity: Intensity }
 
-function item(p: Pick, inp: PlanInput, w: number, sets: number): PlanItem {
+function item(p: Pick, inp: PlanInput, w: number, sets: number, rules: Rules): PlanItem {
   const deload = w === 3;
   const beginner = inp.level === 'pocz';
   const goal = inp.goal;
   const out: PlanItem = { ex: p.ex, sets, reps: 0, vlStop: VL_STOP[goal], rest: restOf(goal, p.main) };
   if (!beginner && p.main && inp.goal !== 'technika') out.intensity = p.intensity;
-  const rir = deload ? 4 : Math.max(0, baseRir(goal, p.main) + WEEK[w].rir);
+  const pat = patternOf(p.ex);
+  const floor = Math.max(rules.minRir, rules.minRirBy[pat] ?? 0);
+  const rir = deload ? 4 : Math.max(floor, baseRir(goal, p.main) + WEEK[w].rir);
   if (goal === 'technika') out.note = 'Tempo 3 s w dół, krótka pauza, płynnie w górę. Nagraj jedną serię.';
+  // the general reminder (breathing, talk test) goes on main lifts only, so it is not on every line
+  const health = [...(rules.notes[pat] ?? []), ...(p.main ? rules.every : [])];
+  const withHealth = (o: PlanItem) => {
+    if (health.length) o.note = [o.note, ...health].filter(Boolean).join(' ');
+    return o;
+  };
 
   if (BODYWEIGHT.has(p.ex)) {
     const base = p.ex === 'pullup' ? PULLUP_REPS[goal] : BODY_REPS[goal];
@@ -180,19 +195,21 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number): PlanItem {
     out.rir = rir;
     if (p.ex === 'pullup') out.note = 'Jeśli nie zrobisz tylu powtórzeń: guma oporowa albo powolne opuszczanie (3–5 s) z podskoku.';
     if (p.ex === 'pushup') out.note = 'Za łatwe przy zapasie powtórzeń: nogi na podwyższeniu albo plecak z obciążeniem.';
-    return out;
+    return withHealth(out);
   }
   const dose = p.main ? (beginner ? LINEAR[goal] : DOSE[goal][p.intensity]) : null;
   out.reps = dose ? dose.reps : ACCESSORY[goal].reps;
   // long sets of deadlifts wear the technique down first: keep them short even as accessory work
   if (p.ex === 'deadlift') out.reps = Math.min(out.reps, 5);
   const loadedByPct = !!dose && (p.ex in LIFTS || inp.e1rm[p.ex] !== undefined);
-  const pct = dose ? dose.pct + WEEK[w].pct : undefined;
+  // a condition caps the share of 1RM; the heavier the cap bites, the more reps in reserve it already leaves
+  const pct = dose ? Math.min(rules.maxPct, dose.pct + WEEK[w].pct) : undefined;
   const e = inp.e1rm[p.ex];
   const last = inp.lastLoad[p.ex];
   if (dose && e) {
     out.pct = pct;
     out.kg = roundLoad((e * pct!) / 100);
+    if (floor > 0) out.rir = rir;
   } else if (last) {
     out.kg = roundLoad(last * (1 + WEEK[w].pct / 100));
     out.rir = rir;
@@ -206,14 +223,17 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number): PlanItem {
     out.v = [Math.max(L.mvt, +(v - 0.05).toFixed(2)), +(v + 0.05).toFixed(2)];
   }
   if (p.main) out.warmup = warmupOf(out.kg, pct);
-  return out;
+  return withHealth(out);
 }
 
 const patternOf = (ex: ExerciseId) => EXERCISES[ex].pattern;
 
 export function generatePlan(inp: PlanInput): TrainingPlan {
+  const conds = inp.conditions ?? [];
+  const rules = rulesFor(conds);
+  const { list: chosen, swaps } = swapExercises(inp.exercises, conds);
   const byPattern = new Map<Pattern, ExerciseId[]>();
-  for (const ex of inp.exercises) {
+  for (const ex of chosen) {
     const p = patternOf(ex);
     byPattern.set(p, [...(byPattern.get(p) ?? []), ex]);
   }
@@ -284,7 +304,7 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
   }
   const weekly = { nogi: total('nogi'), pchanie: total('pchanie'), ciagniecie: total('ciagniecie') };
   const kept = new Set(sessions.flatMap((s, i) => s.picks.filter((_, k) => sets[i][k] > 0).map((p) => p.ex)));
-  const dropped = inp.exercises.filter((e) => !kept.has(e));
+  const dropped = chosen.filter((e) => !kept.has(e));
   sessions.forEach((s, i) => {
     s.picks = s.picks.filter((_, k) => sets[i][k] > 0);
     sets[i] = sets[i].filter((n) => n > 0);
@@ -305,7 +325,7 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
       const s = sessions[d];
       const items: PlanItem[] = s.picks.map((p, k) => {
         const n = w === 3 ? Math.max(2, Math.round(sets[d][k] * 0.6)) : sets[d][k];
-        return item(p, inp, w, n);
+        return item(p, inp, w, n, rules);
       });
       if (cardioDays.has(d)) {
         items.push({
@@ -313,8 +333,9 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
           sets: 1,
           reps: 0,
           minutes: w === 3 ? 20 : 25 + 5 * Math.min(w, 2),
-          note:
-            inp.goal === 'masa'
+          note: rules.bike
+            ? 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Rower: mniej obciąża kolana niż bieganie.'
+            : inp.goal === 'masa'
               ? 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Najlepiej rower: mniej koliduje z przyrostem mięśni niż bieganie.'
               : 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2).',
         });
@@ -332,7 +353,7 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
   }
   const all: Pattern[] = ['squat', 'hinge', 'single', 'hpush', 'vpush', 'hpull', 'vpull'];
   const missing = all.filter((p) => !byPattern.has(p));
-  return { createdAt: Date.now(), input: inp, days, missing, weekly, dropped };
+  return { createdAt: Date.now(), input: inp, days, missing, weekly, dropped, swaps, health: rules.general };
 }
 
 /** How to adjust the day's load from the first rep's speed (shown once above the plan). */

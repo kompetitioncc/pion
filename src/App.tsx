@@ -12,6 +12,7 @@ import { Home } from './ui/screens/Home';
 import { Legal } from './ui/screens/Legal';
 import { Live } from './ui/screens/Live';
 import { Plan as PlanScreen } from './ui/screens/Plan';
+import { Posture } from './ui/screens/Posture';
 import { Process } from './ui/screens/Process';
 import { Report } from './ui/screens/Report';
 import { Setup } from './ui/screens/Setup';
@@ -26,6 +27,7 @@ export type Route =
   | { name: 'report'; id: string }
   | { name: 'history' }
   | { name: 'plan' }
+  | { name: 'posture' }
   | { name: 'account' }
   | { name: 'terms' }
   | { name: 'privacy' };
@@ -60,8 +62,8 @@ const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 
 // top-level tabs are reflected in the URL hash as plain names
-const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', historia: 'history', konto: 'account', regulamin: 'terms', prywatnosc: 'privacy' };
-const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', history: 'historia', account: 'konto', terms: 'regulamin', privacy: 'prywatnosc' };
+const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', postawa: 'posture', historia: 'history', konto: 'account', regulamin: 'terms', prywatnosc: 'privacy' };
+const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', posture: 'postawa', history: 'historia', account: 'konto', terms: 'regulamin', privacy: 'prywatnosc' };
 
 function initialRoute(): Route {
   const h = location.hash.replace('#', '');
@@ -173,6 +175,7 @@ export function App() {
           {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
           {route.name === 'report' && <Report id={route.id} />}
           {route.name === 'plan' && <PlanScreen />}
+          {route.name === 'posture' && <Posture />}
           {route.name === 'history' && <History />}
           {route.name === 'account' && <Account />}
           {route.name === 'terms' && <Legal doc="terms" />}

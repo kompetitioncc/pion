@@ -23,9 +23,11 @@ const axe = require('axe-core');
     await p.click('.item'); await p.waitForSelector('.score'); await check('report');
     await p.click('.tab:has-text("Historia")'); await check('history');
     await p.click('.tab:has-text("Plan")'); await check('plan-form');
+    await p.click('label.cond:has-text("krzyża")'); await check('plan-form-health');
     await p.click('text=Utwórz plan na 4 tygodnie'); await check('plan');
     await p.click('.tab:has-text("Konto")'); await check('account');
     await p.click('text=Regulamin'); await check('terms');
+    await p.click('.tab:has-text("Trening")'); await p.click('text=Postawa ze zdjęć'); await check('posture');
     await p.click('.tab:has-text("Trening")'); await p.click('.card:has-text("Przysiad")'); await check('setup');
     await p.close();
   }

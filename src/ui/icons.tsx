@@ -39,6 +39,13 @@ export const Icon = {
       <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
     </svg>
   ),
+  posture: () => (
+    <svg viewBox="0 0 24 24" {...S} aria-hidden="true">
+      <circle cx="12" cy="4.5" r="2" />
+      <path d="M12 7.5v7M12 14.5l-2.5 6.5M12 14.5l2.5 6.5M8 10h8" />
+      <path d="M19 3v18" strokeDasharray="2 2.5" />
+    </svg>
+  ),
   back: () => (
     <svg viewBox="0 0 24 24" {...S} width="20" height="20" aria-hidden="true">
       <path d="M15 5l-7 7 7 7" />

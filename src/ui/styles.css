@@ -326,3 +326,26 @@ h2.as-h3{font-size:21px}
 .ex-group{margin-top:28px}
 .ex-group-h{font:600 13px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:10px}
 .ex-group-h::after{content:'';flex:1;border-top:1px dashed var(--line)}
+/* health */
+.conds{border:0;padding:0;margin:0;min-width:0}
+.conds legend{padding:0;margin-bottom:4px}
+.check.cond{align-items:flex-start;padding:8px 0}
+.check.cond input{margin-top:2px;flex:none}
+.check.cond>span{display:grid;gap:2px}
+.check.cond .fine{font-weight:400}
+.health{display:grid;gap:8px;margin-bottom:16px;border-left:4px solid var(--warn)}
+.health h2{font-size:20px}
+.health ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+/* posture */
+.posture-how{margin-bottom:16px}
+.posture-slot{display:grid;gap:12px;align-content:start}
+.posture-slot h2{font-size:22px}
+.posture-slot label.btn{justify-self:start;cursor:pointer}
+.posture-slot label.btn:has(+input:focus-visible){outline:2px solid var(--plate);outline-offset:2px}
+.posture-img{width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;background:#000}
+.findings{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.findings li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.findings li:last-child{border-bottom:0}
+.findings .dot{margin-top:4px}
+.limits{display:grid;gap:10px}
+.limits ul{margin:0;padding-left:18px;display:grid;gap:6px}

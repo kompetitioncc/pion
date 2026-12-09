@@ -7,6 +7,7 @@ import {
   AUTOREG, generatePlan, GOAL_NAME, INTENSITY_NAME, LEVEL_NAME, mondayOf, REGION_NAME, sameDay, SOURCES,
   type Level, type PlanDay, type PlanItem, type Region, type TrainingPlan,
 } from '../../plan/generate';
+import { CONDITION_HINT, CONDITION_NAME, CONDITION_SOURCES, RED_FLAGS, type Condition } from '../../plan/conditions';
 import { setLoad } from '../../store/prefs';
 import { getCardio, getPlan, lastLoads, maxima, savePlan } from '../../store/training';
 import { Icon } from '../icons';
@@ -93,12 +94,16 @@ function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; 
   );
 }
 
-function Form({ onMake }: { onMake: (g: Goal, days: 2 | 3 | 4 | 5, lvl: Level, ex: ExerciseId[], cardio: boolean) => void }) {
+type FormOut = { goal: Goal; days: 2 | 3 | 4 | 5; level: Level; exercises: ExerciseId[]; cardio: boolean; conditions: Condition[] };
+
+function Form({ onMake, initial }: { onMake: (f: FormOut) => void; initial?: Condition[] }) {
   const [goal, setGoal] = useState<Goal>('sila');
   const [days, setDays] = useState<2 | 3 | 4 | 5>(3);
   const [lvl, setLvl] = useState<Level>('sredni');
   const [ex, setEx] = useState<ExerciseId[]>(['squat', 'deadlift', 'bench', 'row', 'ohp', 'pullup']);
   const [cardio, setCardio] = useState(true);
+  const [conds, setConds] = useState<Condition[]>(initial ?? []);
+  const toggleCond = (c: Condition) => setConds((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
   const toggle = (id: ExerciseId) => setEx((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const missing = (Object.keys(PATTERNS) as Pattern[]).filter((pat) => !ex.some((e) => EXERCISES[e].pattern === pat));
   return (
@@ -161,7 +166,21 @@ function Form({ onMake }: { onMake: (g: Goal, days: 2 | 3 | 4 | 5, lvl: Level, e
       <label className="check">
         <input type="checkbox" checked={cardio} onChange={(e) => setCardio(e.target.checked)} /> Dodaj cardio (bieg, rower, marsz)
       </label>
-      <button className="btn primary" disabled={!ex.length} onClick={() => onMake(goal, days, lvl, ex, cardio)}>
+      <fieldset className="field conds">
+        <legend className="lab">Zdrowie (opcjonalnie)</legend>
+        <p className="fine">Plan dobierze ćwiczenia, ciężar i zapas powtórzeń ostrożniej. Odpowiedzi zostają na tym urządzeniu.</p>
+        {(Object.keys(CONDITION_NAME) as Condition[]).map((c) => (
+          <label className="check cond" key={c}>
+            <input type="checkbox" checked={conds.includes(c)} onChange={() => toggleCond(c)} />
+            <span>
+              {CONDITION_NAME[c]}
+              <span className="fine">{CONDITION_HINT[c]}</span>
+            </span>
+          </label>
+        ))}
+        {conds.length > 0 && <p className="fine warn-t">Zanim zaczniesz, pokaż plan lekarzowi lub fizjoterapeucie. {RED_FLAGS}</p>}
+      </fieldset>
+      <button className="btn primary" disabled={!ex.length} onClick={() => onMake({ goal, days, level: lvl, exercises: ex, cardio, conditions: conds })}>
         Utwórz plan na 4 tygodnie
       </button>
     </div>
@@ -190,10 +209,10 @@ export function Plan() {
     if (n) setWeek(n.day.week);
   }, [p]);
 
-  const make = (goal: Goal, days: 2 | 3 | 4 | 5, level: Level, exercises: ExerciseId[], cardio: boolean) => {
+  const make = (f: FormOut) => {
     const e1rm: Partial<Record<ExerciseId, number>> = {};
     for (const [k, v] of Object.entries(max)) if (v) e1rm[k as ExerciseId] = v.kg;
-    savePlan(generatePlan({ goal, days, level, exercises, cardio, e1rm, lastLoad: lastLoads(real), start: mondayOf() }));
+    savePlan(generatePlan({ ...f, e1rm, lastLoad: lastLoads(real), start: mondayOf() }));
     setEditing(false);
     setWeek(1);
     toast('Plan gotowy');
@@ -226,7 +245,7 @@ export function Plan() {
 
       {(!p || editing) && (
         <div className="section two">
-          <Form onMake={make} />
+          <Form onMake={make} initial={p?.input.conditions} />
           <div>
             <h2 style={{ marginBottom: 12 }}>Twoje szacowane maksimum</h2>
             {maxRows.length ? (
@@ -257,6 +276,27 @@ export function Plan() {
 
       {p && !editing && (
         <>
+          {((p.health && p.health.length > 0) || (p.swaps && p.swaps.length > 0)) && (
+            <div className="panel health">
+              <h2>Zdrowie w tym planie</h2>
+              <p className="small">
+                Uwzględnione: {(p.input.conditions ?? []).map((c) => CONDITION_NAME[c].toLowerCase()).join(', ')}.
+              </p>
+              {p.swaps && p.swaps.length > 0 && (
+                <ul>
+                  {p.swaps.map((s) => (
+                    <li key={s.from}>
+                      <b>{EXERCISES[s.from].name}</b> {s.to ? <>→ <b>{EXERCISES[s.to].name}</b></> : 'na razie poza planem'}. {s.why}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul>
+                {p.health?.map((h) => <li key={h}>{h}</li>)}
+              </ul>
+              <p className="fine">{RED_FLAGS}</p>
+            </div>
+          )}
           <div className="seg weeks" role="tablist" aria-label="Tydzień">
             {[1, 2, 3, 4].map((w) => (
               <button
@@ -295,7 +335,7 @@ export function Plan() {
           <details className="why section">
             <summary>Dlaczego tak</summary>
             <ul>
-              {SOURCES.map((x) => (
+              {[...SOURCES, ...(p.input.conditions?.length ? CONDITION_SOURCES : [])].map((x) => (
                 <li key={x.doi}>
                   {x.text}{' '}
                   <a href={`https://doi.org/${x.doi}`} target="_blank" rel="noreferrer">

@@ -92,8 +92,54 @@ Plan bilansuje 7 wzorców:
 
 Wcześniejsza wersja nie miała żadnego ciągnięcia. Plan bez wiosłowania i podciągania przeciąża stronę pchającą, więc to była najważniejsza luka.
 
+## Schorzenia
+
+Formularz planu ma opcjonalną listę: przewlekły ból krzyża, ból kolana lub choroba zwyrodnieniowa kolana, ból barku, nadciśnienie, ciąża. Każde zaznaczenie robi plan ostrożniejszym, nie leczy. Kod: `src/plan/conditions.ts`, testy: `tests/conditions.test.ts`.
+
+| Schorzenie | Zamiana ćwiczeń | Wysiłek | Uwagi |
+|---|---|---|---|
+| ból krzyża | martwy ciąg → hip thrust (albo RDL) | zawias i przysiad min. 2 RIR | zakres bez bólu |
+| kolano | przysiad bułgarski → wykrok | przysiad i jednonóż min. 2 RIR | głębokość do granicy bez bólu, cardio na rowerze |
+| bark | wyciskanie nad głowę → pompka | pchanie i podciąganie min. 2 RIR | łokcie ok. 45°, rotacja zewnętrzna z gumą |
+| nadciśnienie | — | min. 2 RIR, maks. 80% 1RM | bez wstrzymywania oddechu |
+| ciąża | wyciskanie leżąc → pompka, hip thrust → RDL | min. 3 RIR, maks. 70% 1RM | test rozmowy, bez leżenia na plecach przy objawach |
+
+Do tego wszędzie: ból w trakcie do 3/10, który mija do następnego dnia, jest akceptowalny (częsta reguła monitorowania bólu w fizjoterapii); lista objawów, przy których trzeba przerwać i iść do lekarza; zalecenie, żeby pokazać plan lekarzowi lub fizjoterapeucie.
+
+Źródła (PubMed):
+
+- Hayden i in. 2021, Cochrane: ćwiczenia zmniejszają przewlekły ból krzyża w porównaniu z brakiem leczenia (umiarkowana pewność). https://doi.org/10.1002/14651858.CD009790.pub2
+- Mo i in. 2023, Orthop J Sports Med, metaanaliza sieciowa 39 RCT: trening siłowy, rower, joga i ćwiczenia w wodzie zmniejszają ból w chorobie zwyrodnieniowej kolana. https://doi.org/10.1177/23259671231172773
+- Wei i in. 2024, BMC Musculoskelet Disord: ćwiczenia z oporem po endoprotezie kolana poprawiają siłę, zakres i ból. https://doi.org/10.1186/s12891-024-07845-9
+- Lafrance i in. 2024, JOSPT: przy bólu stożka rotatorów programy z kontrolą ruchu nieco lepsze niż ćwiczenia ogólne; intensywność bez rozstrzygnięcia. https://doi.org/10.2519/jospt.2024.12453
+- Gao i in. 2023, Front Public Health: ćwiczenia aerobowe i statyczne obniżają ciśnienie skurczowe u osób w średnim i starszym wieku z nadciśnieniem. https://doi.org/10.3389/fpubh.2023.1194124
+- Mottola i in. 2018, JOGC (wytyczne kanadyjskie): aktywność w ciąży bez przeciwwskazań, w tym trening siłowy, ma korzyści i nie zwiększa ryzyka poronienia ani porodu przedwczesnego. https://doi.org/10.1016/j.jogc.2018.07.001
+
+Progi (80% i 70% 1RM, 2–3 RIR) to nasze ostrożne ustawienia, nie wartości z tych prac.
+
+## Postawa ze zdjęć
+
+Ekran „Postawa”: dwa zdjęcia, przodem (albo tyłem) i bokiem. MediaPipe w trybie pojedynczego obrazu, zdjęcia nie opuszczają urządzenia. Kod: `src/engine/posture.ts`, testy: `tests/posture.test.ts`.
+
+| Zdjęcie | Pomiar | Próg ostrzeżenia |
+|---|---|---|
+| przód/tył | pochylenie linii barków, linii bioder | > 2,5° |
+| przód | pochylenie linii uszu (z tyłu pomijane) | > 4° |
+| przód/tył | środek barków względem środka kostek | > 3% wysokości ucho–kostka |
+| przód/tył | odchylenie kolana od linii biodro–kostka (do środka/na zewnątrz) | > 6° |
+| bok | ucho przed barkiem, kąt od pionu | > 18° |
+| bok | biodro przed linią bark–kostka | > 3% wysokości |
+| bok | przeprost kolana | > 5° |
+
+Progi są szerokie, bo jedno zdjęcie, ustawienie aparatu i model 2D dają błąd kilku stopni. Ekran mówi wprost, że to przesiew: postawa na stojąco słabo przewiduje ból, a skoliozy nie ocenia się ze zdjęcia.
+
+- Mahmoud i in. 2019, Curr Rev Musculoskelet Med: wysunięta głowa wiąże się z bólem szyi u dorosłych i starszych, nie u nastolatków. https://doi.org/10.1007/s12178-019-09594-y
+- Sheikhhoseini i in. 2018, J Manipulative Physiol Ther: ćwiczenia zmniejszają wysunięcie głowy, ból szyi umiarkowanie. https://doi.org/10.1016/j.jmpt.2018.02.002
+- Potthoff i in. 2018, J Pediatr Rehabil Med: przy bólu krzyża u młodzieży wytrzymałość mięśni tułowia ma mocniejsze dane niż postawa. https://doi.org/10.3233/PRM-170526
+- Wirth i in. 2018, Chiropr Man Therap: wysunięta głowa i „sway-back” wiążą się z bólem szyi u młodzieży w badaniach przekrojowych. https://doi.org/10.1186/s12998-018-0206-y
+
 ## Czego plan nie robi
 
-- Nie dobiera ćwiczeń pod kontuzje. Ból to sygnał do konsultacji z fizjoterapeutą.
+- Nie zastępuje fizjoterapeuty. Lista schorzeń zmienia dobór i wysiłek, ale nie ocenia przyczyny bólu.
 - Procenty ciężaru dla ćwiczeń bez zapisanego maksimum są ustawiane przez RIR, nie przez kilogramy.
 - Wszystkie wartości z wideo 2D (m/s, cm) to szacunki. Do porównań między seriami nadają się dobrze, ale pomiaru laboratoryjnego nie zastąpią.

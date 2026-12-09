@@ -66,6 +66,16 @@ export function Home() {
         </button>
       )}
 
+      <button className="panel today-card item-like" onClick={() => go({ name: 'posture' })}>
+        <div>
+          <h2 className="as-h3">Postawa ze zdjęć</h2>
+          <p className="small muted" style={{ marginTop: 4 }}>
+            Dwa zdjęcia, przodem i bokiem: linia pionu, wysokość barków i bioder, ustawienie kolan i głowy.
+          </p>
+        </div>
+        <Icon.posture />
+      </button>
+
       <h2 className="sr-only">Ćwiczenia</h2>
       {GROUPS.map((g) => (
         <section className="ex-group" key={g.name} aria-labelledby={`g-${g.patterns[0]}`}>

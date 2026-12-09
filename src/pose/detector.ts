@@ -9,8 +9,12 @@ export interface Detector {
   close(): void;
   delegate: 'GPU' | 'CPU';
 }
+/** Single photos: no tracking from one image to the next. */
+export interface ImageDetector {
+  detect(src: HTMLCanvasElement): Pose | null;
+}
 
-const cache = new Map<ModelKind, Promise<Detector>>();
+const cache = new Map<string, Promise<Detector | ImageDetector>>();
 
 async function fetchWithProgress(url: string, onBytes?: (got: number, total: number) => void): Promise<Uint8Array> {
   const res = await fetch(url);
@@ -52,9 +56,18 @@ function hasWebGL(): boolean {
 }
 
 export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: number) => void): Promise<Detector> {
-  const hit = cache.get(kind);
+  return load(kind, 'VIDEO', onBytes) as Promise<Detector>;
+}
+
+export function loadImageDetector(onBytes?: (got: number, total: number) => void): Promise<ImageDetector> {
+  return load('full', 'IMAGE', onBytes) as Promise<ImageDetector>;
+}
+
+function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, total: number) => void): Promise<Detector | ImageDetector> {
+  const key = `${kind}|${mode}`;
+  const hit = cache.get(key);
   if (hit) return hit;
-  const job = (async () => {
+  const job = (async (): Promise<Detector | ImageDetector> => {
     // MediaPipe hands every frame to the model through a WebGL texture, even on the CPU delegate.
     // Lockdown Mode on iOS and some hardened browsers switch WebGL off: say so before a 12 MB download.
     if (!hasWebGL())
@@ -74,7 +87,7 @@ export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: num
     const make = (delegate: 'GPU' | 'CPU') =>
       vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: model, delegate },
-        runningMode: 'VIDEO',
+        runningMode: mode,
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
@@ -88,6 +101,13 @@ export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: num
       delegate = 'CPU';
       lm = await make('CPU');
     }
+    if (mode === 'IMAGE')
+      return {
+        detect(src) {
+          const p = lm.detect(src).landmarks?.[0];
+          return p ? p.map((q) => ({ x: q.x * src.width, y: q.y * src.height, v: q.visibility ?? 1, z: q.z })) : null;
+        },
+      } satisfies ImageDetector;
     let last = -1;
     return {
       delegate,
@@ -102,11 +122,11 @@ export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: num
       },
       close() {
         lm.close();
-        cache.delete(kind);
+        cache.delete(key);
       },
     } satisfies Detector;
   })();
-  cache.set(kind, job);
-  job.catch(() => cache.delete(kind));
+  cache.set(key, job);
+  job.catch(() => cache.delete(key));
   return job;
 }
