@@ -1,0 +1,23 @@
+# Closed beta on Cloudflare Workers (connected to this GitHub repo: every push to main deploys).
+# `wrangler deploy` runs [build] first: the app with VITE_BETA=1 and the site, into dist-beta/.
+# Invite codes: secret BETA_CODES (comma-separated), set in the dashboard (Worker → Settings →
+# Variables and Secrets) or with `npx wrangler secret put BETA_CODES`. Without it nobody gets in.
+name = "pion"
+main = "server/worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[build]
+command = "npm run build:beta"
+
+[assets]
+directory = "dist-beta"
+binding = "ASSETS"
+not_found_handling = "404-page"
+# every request goes through the invite gate first
+run_worker_first = true
+
+[vars]
+BETA = "1"
+APP_ORIGINS = ""
+TRIAL_DAYS = "7"

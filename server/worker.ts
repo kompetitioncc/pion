@@ -412,7 +412,7 @@ async function route(req: Request, env: Env): Promise<unknown> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     // closed beta: the gate first, then the app's files (the worker runs first for every path)
-    if (env.BETA_CODES) {
+    if (env.BETA === '1' || env.BETA_CODES) {
       const g = await gate(req, env);
       if (g) return g;
       if (!new URL(req.url).pathname.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));

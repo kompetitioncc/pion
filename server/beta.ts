@@ -3,6 +3,8 @@
 // Removing a code from BETA_CODES locks out whoever used it. Nothing is indexed by search engines.
 
 export interface BetaEnv {
+  /** "1" turns the gate on even before any code is set: closed by default. */
+  BETA?: string;
   BETA_CODES?: string;
   ASSETS?: { fetch(req: Request): Promise<Response> };
 }

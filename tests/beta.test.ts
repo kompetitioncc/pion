@@ -47,4 +47,11 @@ describe('beta gate', () => {
     const after = await worker.fetch(new Request('https://pion.test/', { headers: { cookie, ...html } }), { ...(env as object), BETA_CODES: 'BETA-456' } as never);
     expect(after.status).toBe(401);
   });
+
+  it('with the beta flag and no codes yet, nobody gets in', async () => {
+    const e = { BETA: '1', ASSETS: { fetch: async () => new Response('file') } } as never;
+    const r = await worker.fetch(new Request('https://pion.test/app/?kod=anything', { headers: html }), e);
+    expect(r.status).toBe(403);
+    expect((await worker.fetch(new Request('https://pion.test/app/', { headers: html }), e)).status).toBe(401);
+  });
 });
