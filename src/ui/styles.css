@@ -421,3 +421,4 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 .record svg{flex:none;color:var(--plate)}
 .record div{display:grid;gap:2px}
 .record b{font-family:var(--display);font-size:20px}
+@media(max-width:520px){.plan{grid-template-columns:1fr}.plan .btn{justify-self:start}}

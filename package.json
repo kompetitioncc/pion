@@ -8,6 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "cap:sync": "npm run build && npx cap sync",
+    "build:free": "tsc && VITE_EDITION=free vite build",
+    "cap:sync:free": "npm run build:free && npx cap sync",
     "build:preview": "tsc && VITE_MODEL_B64=1 vite build --outDir dist-preview && node scripts/b64-models.cjs dist-preview",
     "build:site": "vite build && vite-node scripts/build-site.ts && SITE_LANG=en vite-node scripts/build-site.ts",
     "build:beta": "tsc && rm -rf dist-beta-app && VITE_BETA=1 vite build --outDir dist-beta-app && SITE_APP_DIR=dist-beta-app SITE_OUT=dist-beta vite-node scripts/build-site.ts && SITE_LANG=en SITE_OUT=dist-beta vite-node scripts/build-site.ts",

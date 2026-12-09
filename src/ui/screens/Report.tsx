@@ -13,6 +13,7 @@ import { sentId, uploadSession } from '../../integrations/strava';
 import { useStrava } from './StravaPanel';
 import { tt, ttf, DS } from '../../i18n';
 import { BETA } from '../../billing/billing';
+import { FEATURES, FREE_EDITION } from '../../edition';
 import { BugSheet, HelpModel } from './Feedback';
 import { consistencyOf, tutOf } from '../../engine/setstats';
 import { recordsOf } from '../../store/records';
@@ -322,7 +323,7 @@ export function Report({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState<string | undefined>(videoFor[id]);
   const [exporting, setExporting] = useState(false);
-  const strava = useStrava();
+  const strava = useStrava() && FEATURES.strava;
   const [sent, setSent] = useState<string | null>(() => sentId(id));
   const [sending, setSending] = useState(false);
   const [bug, setBug] = useState(false);
@@ -771,7 +772,7 @@ export function Report({ id }: { id: string }) {
         </section>
       )}
 
-      {!s.sample && (
+      {!s.sample && FEATURES.coach && (
         <section className="section">
           <button className="panel today-card item-like" onClick={() => go({ name: 'coach', about: s.id })}>
             <div>
@@ -800,7 +801,7 @@ export function Report({ id }: { id: string }) {
       )}
 
       {BETA && !s.sample && <HelpModel s={s} />}
-      {BETA && (
+      {(BETA || FREE_EDITION) && (
         <p className="section">
           <button className="btn ghost" onClick={() => setBug(true)}>
             {tt('Zgłoś problem z tą analizą')}</button>

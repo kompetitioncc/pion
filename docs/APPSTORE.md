@@ -41,12 +41,35 @@ Zwykłe zmienne są w `wrangler.toml`: `APP_ORIGINS` (już zawiera `capacitor://
 
 Brakuje jeszcze R2? Nie: dane bety i historii są w KV `FILES` i D1 `pion`, oba już podpięte.
 
+## 2a. Pierwsze wydanie: wersja darmowa
+
+Na start aplikacja idzie do App Store za darmo, żeby zdobyć pierwszych użytkowników. Build z `VITE_EDITION=free`:
+
+- **Jest:** wszystkie ćwiczenia, analiza z nagrania i kamera na żywo, raport z prędkością, mocą, RIR i szacowanym maksimum, historia z trendami, raport PDF, wideo na rolkę/relację, postawa ze zdjęć, konto (opcjonalne, synchronizacja historii), zgłaszanie błędów. Bez limitów.
+- **Nie ma:** płatności i paywalla, trenera AI, planu treningowego, trybu treningu, Stravy. Ekranów nie ma w nawigacji, stare linki prowadzą na start.
+- Historia działa bez logowania; logowanie jest w zakładce Konto.
+
+Co to zmienia w kolejnych krokach:
+
+| Krok | Wersja darmowa |
+|---|---|
+| Sekrety (§2) | potrzebne: logowanie (Resend, Apple, Google, Facebook), `REVIEW_EMAIL`/`REVIEW_CODE`, opcjonalnie `FEEDBACK_TO`. **Niepotrzebne:** `ANTHROPIC_API_KEY`, RevenueCat, Stripe, Strava |
+| Worker | `BETA = "0"` (już ustawione), więc aplikacja nie pyta o kod zaproszenia |
+| Xcode (§4) | **bez** capability In-App Purchase; Sign In with Apple zostaje (jest logowanie przez Google/Facebook) |
+| App Store Connect (§5) | **pomiń subskrypcje**; cena: Darmowa |
+| Etykieta prywatności | jak w tabeli w §5, ale **bez** „Zakupy → Historia zakupów” i bez pytań do trenera AI w „Treści użytkownika” (zostają zgłoszenia błędów); w „Fitness” zamiast „wyniki analiz, treningi, plan” wpisz „wyniki analiz” |
+| Notatki dla recenzenta | usuń zdania o subskrypcji i trenerze AI |
+
+Gdy wrócą płatności i trener: zwykły build bez `VITE_EDITION`, a w App Store Connect dodaj subskrypcję i uzupełnij etykietę.
+
 ## 3. Build
 
 Na Macu z Xcode 16+ i CocoaPods:
 
 ```bash
 npm ci
+# PIERWSZE WYDANIE: wersja darmowa (sama analiza, bez płatności, trenera AI, planu, trybu treningu i Stravy):
+VITE_EDITION=free VITE_API_URL=https://pion.<konto>.workers.dev npm run cap:sync:free
 # TestFlight w czasie zamkniętej bety (ekran kodu zaproszenia, API workera):
 VITE_BETA=1 VITE_API_URL=https://pion.<konto>.workers.dev VITE_RC_IOS_KEY=appl_xxx npm run build
 # wersja publiczna (po wyłączeniu bramki BETA w workerze): bez VITE_BETA

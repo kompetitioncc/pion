@@ -751,5 +751,11 @@ const UI: Record<string, string> = {
   "Nowy rekord": "New record",
   "powtarzalność (od 3 powt.)": "consistency (from 3 reps)",
   "Wzorzec ukryty: na większości nagrania nie widać goleni i kostek (np. zasłania je talerz), więc nie da się go ustawić w dobrym miejscu.": "Reference pattern hidden: the shins and ankles are not visible for most of the video (a plate may cover them), so it cannot be placed correctly.",
+  "Wszystko za darmo": "Everything free",
+  "Cała analiza bez opłat i limitów.": "The whole analysis, free and without limits.",
+  "Dane do obliczeń i prywatność.": "Data for the calculations, and privacy.",
+  "Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń.": "The body model runs on your device. Recordings never leave your phone: they stay only in the app's storage (the last 30, which you can switch off), together with the movement skeleton, results and rep stills.",
+  "Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo) na serwerze Pion, żeby nie zginęła przy zmianie telefonu. Nie używamy analityki ani reklam.": "An account is optional: signing in saves your analysis history (without videos) on the Pion server so it is not lost when you change phones. We use no analytics and no ads.",
+  "Usunąć całą historię analiz i ustawienia?": "Delete the whole analysis history and settings?",
 };
 export default UI;

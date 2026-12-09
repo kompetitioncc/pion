@@ -7,17 +7,18 @@
 import { Capacitor } from '@capacitor/core';
 import { PRICE } from './plans';
 import { tt, ttf } from '../i18n';
+import { FREE_EDITION } from '../edition';
 
 export interface Plan {
   active: boolean;
   trial: boolean;
   renews: number | null;
   willRenew: boolean;
-  source: 'none' | 'stripe' | 'appstore' | 'playstore' | 'demo' | 'beta';
+  source: 'none' | 'stripe' | 'appstore' | 'playstore' | 'demo' | 'beta' | 'free';
 }
 
 export interface Billing {
-  kind: 'stripe' | 'native' | 'demo' | 'beta';
+  kind: 'stripe' | 'native' | 'demo' | 'beta' | 'free';
   status(): Promise<Plan>;
   price(): Promise<string>;
   purchase(): Promise<Plan>;
@@ -229,7 +230,17 @@ const beta: Billing = {
   async manage() {},
 };
 
+/** The free App Store edition: everything unlocked, nothing to buy. */
+const free: Billing = {
+  ...beta,
+  kind: 'free',
+  async status() {
+    return { active: true, trial: false, renews: null, willRenew: false, source: 'free' };
+  },
+};
+
 export function createBilling(): Billing {
+  if (FREE_EDITION) return free;
   if (BETA) return beta;
   if (Capacitor.isNativePlatform()) return native;
   return API ? stripe : demo;

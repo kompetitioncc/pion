@@ -1,3 +1,4 @@
+import { FEATURES } from '../../edition';
 import { useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISE_LIST, EXERCISES, type Pattern } from '../../engine/exercises';
@@ -41,7 +42,7 @@ export function Home() {
         )}
       </div>
 
-      {nd ? (
+      {FEATURES.plan && (nd ? (
         <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
           <div>
             <div className="small muted">
@@ -65,8 +66,9 @@ export function Home() {
           </div>
           <Icon.plan />
         </button>
-      )}
+      ))}
 
+      {FEATURES.workout && (
       <button className="panel today-card item-like wk-start" onClick={() => go({ name: 'workout' })}>
         <div>
           <h2 className="as-h3">{current() ? tt('Wróć do treningu') : tt('Tryb treningu')}</h2>
@@ -75,7 +77,9 @@ export function Home() {
         </div>
         <Icon.train />
       </button>
+      )}
 
+      {FEATURES.coach && (
       <button className="panel today-card item-like" onClick={() => go({ name: 'coach' })}>
         <div>
           <h2 className="as-h3">{tt('Trener AI')}</h2>
@@ -84,6 +88,7 @@ export function Home() {
         </div>
         <Icon.coach />
       </button>
+      )}
 
       <button className="panel today-card item-like" onClick={() => go({ name: 'posture' })}>
         <div>

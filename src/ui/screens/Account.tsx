@@ -1,3 +1,4 @@
+import { FEATURES, FREE_EDITION } from '../../edition';
 import { clearChat, coachConsent, setCoachConsent } from '../../coach/chat';
 import { useEffect, useState } from 'react';
 import { COPYRIGHT } from '../../legal/docs';
@@ -158,13 +159,22 @@ export function Account() {
       <div className="top">
         <div>
           <h1>{tt('Konto')}</h1>
-          <p className="lede">{tt('Plan, dane do obliczeń i prywatność.')}</p>
+          <p className="lede">{FREE_EDITION ? tt('Dane do obliczeń i prywatność.') : tt('Plan, dane do obliczeń i prywatność.')}</p>
         </div>
       </div>
       <div className="two" style={{ alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 16 }}>
           {accountsAvailable() && <AccountPanel />}
-          {billing.kind === 'beta' ? (
+          {billing.kind === 'free' ? (
+            <div className="plan">
+              <div>
+                <h2>{tt('Wszystko za darmo')}</h2>
+                <p style={{ opacity: 0.9 }}>{tt('Cała analiza bez opłat i limitów.')}</p>
+              </div>
+              <button className="btn" onClick={() => setBug(true)}>
+                {tt('Zgłoś błąd lub pomysł')}</button>
+            </div>
+          ) : billing.kind === 'beta' ? (
             <div className="plan">
               <div>
                 <h2>{tt('Zamknięta beta')}</h2>
@@ -259,16 +269,21 @@ export function Account() {
             </div>
           </div>
         </div>
-        <StravaPanel />
+        {FEATURES.strava && <StravaPanel />}
         <div className="panel" style={{ display: 'grid', gap: 14 }}>
           <h2>{tt('Prywatność')}</h2>
           <p>
-            {tt('Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu ani komputera: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń. Do Stravy trafia tylko to, co sam wyślesz: nazwa ćwiczenia, serie, ciężar i wynik, bez wideo.')}</p>
+            {FEATURES.strava
+              ? tt('Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu ani komputera: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń. Do Stravy trafia tylko to, co sam wyślesz: nazwa ćwiczenia, serie, ciężar i wynik, bez wideo.')
+              : tt('Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń.')}</p>
           {billing.kind === 'beta' && (
             <p className="small">{tt('W becie możesz sam wysłać zespołowi wybraną analizę (szkielet ruchu, wyniki i Twoje poprawki, opcjonalnie nagranie), żeby pomóc dopracować model. Bez Twojego kliknięcia nic nie jest wysyłane, a wysłaną analizę wycofasz z jej raportu.')}</p>
           )}
-          <CoachConsentRow />
-          <p className="muted small">{tt('Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo), treningi i plan na serwerze Pion, żeby nie zginęły przy zmianie telefonu. Nie używamy analityki ani reklam. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
+          {FEATURES.coach && <CoachConsentRow />}
+          <p className="muted small">
+            {FREE_EDITION
+              ? tt('Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo) na serwerze Pion, żeby nie zginęła przy zmianie telefonu. Nie używamy analityki ani reklam.')
+              : tt('Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo), treningi i plan na serwerze Pion, żeby nie zginęły przy zmianie telefonu. Nie używamy analityki ani reklam. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
           {!confirm ? (
             <div>
               <button className="btn danger" onClick={() => setConfirm(true)}>
@@ -276,7 +291,7 @@ export function Account() {
             </div>
           ) : (
             <div className="err">
-              <p>{tt('Usunąć całą historię analiz i ustawienia? Subskrypcja pozostanie aktywna.')}</p>
+              <p>{FREE_EDITION ? tt('Usunąć całą historię analiz i ustawienia?') : tt('Usunąć całą historię analiz i ustawienia? Subskrypcja pozostanie aktywna.')}</p>
               <div className="row" style={{ marginTop: 12 }}>
                 <button
                   className="btn danger"

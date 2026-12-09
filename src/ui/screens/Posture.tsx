@@ -1,5 +1,6 @@
 // Standing posture from two photos, front and side. The photos stay on the device: MediaPipe runs here,
 // nothing is uploaded or saved. A screening with clear limits, not a diagnosis.
+import { FEATURES } from '../../edition';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { analyzePosture, POSTURE_SOURCES, type PostureResult, type PostureView } from '../../engine/posture';
@@ -174,8 +175,10 @@ export function Posture() {
           <p className="fine">{tt('Źródła wyszukane w PubMed.')}</p>
         </details>
       </div>
-      <button className="btn section" onClick={() => go({ name: 'plan' })}>
-        <Icon.plan /> {' '}{tt('Plan treningowy z uwzględnieniem zdrowia')}</button>
+      {FEATURES.plan && (
+        <button className="btn section" onClick={() => go({ name: 'plan' })}>
+          <Icon.plan /> {' '}{tt('Plan treningowy z uwzględnieniem zdrowia')}</button>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { Coach } from './ui/screens/Coach';
 import { Invite } from './ui/screens/Invite';
 import { invite } from './api';
 import { BETA } from './beta/contrib';
+import { FEATURES } from './edition';
 import { Capacitor } from '@capacitor/core';
 import { tt, ttf } from './i18n';
 import { listenNativeAuth, takeAuthReturn } from './auth/account';
@@ -174,12 +175,15 @@ export function App() {
       : route.name === 'history' || route.name === 'account' || route.name === 'plan'
         ? route.name
         : 'home';
-  const tabs: [Route['name'], string, () => JSX.Element][] = [
+  const tabs = ([
     ['home', tt('Trening'), Icon.train],
     ['plan', tt('Plan'), Icon.plan],
     ['history', tt('Historia'), Icon.history],
     ['account', tt('Konto'), Icon.account],
-  ];
+  ] as [Route['name'], string, () => JSX.Element][]).filter(([n]) => n !== 'plan' || FEATURES.plan);
+  // screens this build does not carry fall back to the start screen (old links, saved hashes)
+  const off = (route.name === 'plan' && !FEATURES.plan) || (route.name === 'coach' && !FEATURES.coach) || (route.name === 'workout' && !FEATURES.workout);
+  const shown: Route['name'] = off ? 'home' : route.name;
 
   return (
     <Ctx.Provider value={ctx}>
@@ -196,16 +200,16 @@ export function App() {
           ))}
         </nav>
         <main className="main">
-          {route.name === 'home' && <Home />}
+          {shown === 'home' && <Home />}
           {route.name === 'setup' && <Setup ex={route.ex} />}
           {route.name === 'trim' && <Trim />}
           {route.name === 'process' && <Process />}
           {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
           {route.name === 'report' && <Report id={route.id} />}
-          {route.name === 'workout' && <Workout from={route.from} ex={route.ex} />}
-          {route.name === 'plan' && <PlanScreen />}
+          {shown === 'workout' && route.name === 'workout' && <Workout from={route.from} ex={route.ex} />}
+          {shown === 'plan' && <PlanScreen />}
           {route.name === 'posture' && <Posture />}
-          {route.name === 'coach' && <Coach about={route.about} />}
+          {shown === 'coach' && route.name === 'coach' && <Coach about={route.about} />}
           {route.name === 'history' && <History />}
           {route.name === 'account' && <Account />}
           {route.name === 'terms' && <Legal doc="terms" />}

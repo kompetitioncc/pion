@@ -1,3 +1,4 @@
+import { FREE_EDITION } from '../../edition';
 import { MaxTrend } from './MaxTrend';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../App';
@@ -204,7 +205,8 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
 export function History() {
   const user = useUser();
   const prov = useProviders();
-  if (accountsAvailable() && !user && anyProvider(prov))
+  // the free App Store edition keeps history usable without an account (sign-in stays on the Account tab)
+  if (!FREE_EDITION && accountsAvailable() && !user && anyProvider(prov))
     return (
       <div className="wrap">
         <div className="top">
