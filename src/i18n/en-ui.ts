@@ -738,5 +738,17 @@ const UI: Record<string, string> = {
   "Linia: szacowane maksimum z serii z ostatnich 6 tygodni przed każdym dniem. Pełne kropki: profil z kilku ciężarów, puste: z jednej serii. Szare: ciężar, z którym była seria. To szacunek z wideo, zwykle w granicach kilku do kilkunastu procent.": "Line: the estimated max from the sets of the 6 weeks before each day. Filled dots: a profile from several loads; hollow: from one set. Grey: the load of the set. It is an estimate from video, usually within a few to fifteen percent.",
   "powtórzeń w zapasie (RIR) w kolejnych seriach: {0}": "reps in reserve (RIR) in each set: {0}",
   "powtórzeń w zapasie (RIR), szacunek z prędkości i ciężaru": "reps in reserve (RIR), estimated from speed and load",
+  "NOWY REKORD": "NEW RECORD",
+  "tempo: dół, pauza, góra (s)": "tempo: down, pause, up (s)",
+  "powtarzalność ruchu": "rep consistency",
+  "czas pod napięciem": "time under tension",
+  "strefa": "zone",
+  "Najwyższe szacowane maksimum: ~{0} kg": "Highest estimated max: ~{0} kg",
+  "Najcięższa seria: {0} kg": "Heaviest set: {0} kg",
+  "Najszybsza seria z {0} kg: {1} m/s": "Fastest set with {0} kg: {1} m/s",
+  "Najlepsza technika: {0}/100": "Best technique: {0}/100",
+  "Nowe rekordy": "New records",
+  "Nowy rekord": "New record",
+  "powtarzalność (od 3 powt.)": "consistency (from 3 reps)",
 };
 export default UI;

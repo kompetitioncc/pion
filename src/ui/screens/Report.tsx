@@ -14,6 +14,8 @@ import { useStrava } from './StravaPanel';
 import { tt, ttf, DS } from '../../i18n';
 import { BETA } from '../../billing/billing';
 import { BugSheet, HelpModel } from './Feedback';
+import { consistencyOf, tutOf } from '../../engine/setstats';
+import { recordsOf } from '../../store/records';
 import { ExportSheet } from './ExportSheet';
 
 export const f1 = (v: number) => v.toFixed(1).replace('.', DS);
@@ -360,8 +362,11 @@ export function Report({ id }: { id: string }) {
       pw: pw.length ? Math.round(pw.reduce((x, y) => x + y, 0) / pw.length) : null,
       rom: rom.length ? Math.round(median(rom)) : null,
       maxV: mcv.length ? Math.max(...mcv) : 0,
+      tut: tutOf(R),
+      cons: consistencyOf(R),
     };
   }, [a]);
+  const recs = useMemo(() => recordsOf(id, all ?? []), [id, all]);
 
   if (s === undefined) return <div className="wrap muted">{tt('Wczytywanie…')}</div>;
   if (!s || !a || !stats)
@@ -472,6 +477,18 @@ export function Report({ id }: { id: string }) {
           {tt('To przykładowa analiza wygenerowana na manekinie, żeby pokazać raport. Twoje analizy pojawią się obok.')}</p>
       )}
 
+      {recs.length > 0 && !a.unreliable && (
+        <div className="record" role="status">
+          <Icon.trophy />
+          <div>
+            <b>{recs.length > 1 ? tt('Nowe rekordy') : tt('Nowy rekord')}</b>
+            {recs.map((r) => (
+              <span key={r.kind}>{r.text}</span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="stage">
         <Player a={a} url={url} rep={picked} onTime={onTime} />
         <div className="side">
@@ -493,6 +510,14 @@ export function Report({ id }: { id: string }) {
             <div className="stat">
               <b>{stats.tempo} s</b>
               <span>{tt('tempo: dół, pauza, góra')}</span>
+            </div>
+            <div className="stat">
+              <b>{Math.round(stats.tut)} s</b>
+              <span>{tt('czas pod napięciem')}</span>
+            </div>
+            <div className="stat">
+              <b>{stats.cons !== null ? `${stats.cons}%` : '–'}</b>
+              <span>{stats.cons !== null ? tt('powtarzalność ruchu') : tt('powtarzalność (od 3 powt.)')}</span>
             </div>
             {pro ? (
               <>

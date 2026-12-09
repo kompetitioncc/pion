@@ -4,6 +4,8 @@
 import { EXERCISES } from '../engine/exercises';
 import type { Analysis, Ctx, Rep } from '../engine/types';
 import { tt, DS } from '../i18n';
+import { consistencyOf, tempoOf, tutOf } from '../engine/setstats';
+import { freshVelocity, zoneOf } from '../engine/vbt';
 
 export const STORY_W = 1080;
 export const STORY_H = 1920;
@@ -134,7 +136,9 @@ function stat(g: CanvasRenderingContext2D, x: number, y: number, w: number, valu
   g.beginPath();
   g.roundRect(x, y, w, 128, 20);
   g.fill();
-  text(g, value, x + w / 2, y + 74, 64, { align: 'center', color });
+  g.font = `600 64px ${DISPLAY}`;
+  const fit = Math.min(64, Math.floor((64 * (w - 24)) / Math.max(1, g.measureText(value).width)));
+  text(g, value, x + w / 2, y + 74, fit, { align: 'center', color });
   text(g, label, x + w / 2, y + 110, 26, { align: 'center', color: C.mute, weight: 400, font: TEXT });
 }
 
@@ -205,6 +209,8 @@ export interface FrameInfo {
   e1rm?: number | null;
   /** Reps in reserve after the last set, as text ("1–3", "5+"). */
   rir?: string | null;
+  /** The most telling personal record this set set, if any. */
+  record?: string | null;
 }
 
 /** One frame of the story: src is the clip frame with the lines already drawn on it. */
@@ -229,6 +235,51 @@ export function drawStoryFrame(g: CanvasRenderingContext2D, src: HTMLCanvasEleme
   else scoreBars(g, done, an.reps.length, PAD, cy, STORY_W - 2 * PAD, ch);
 }
 
+function star(g: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    g.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+  }
+  g.closePath();
+  g.fill();
+}
+
+/** Pills of "label: value", centred, wrapping onto a second line; returns the y under them. */
+function chips(g: CanvasRenderingContext2D, items: string[], y: number): number {
+  if (!items.length) return y;
+  g.font = `400 30px ${TEXT}`;
+  const pad = 20, h = 54, gap = 12, maxW = STORY_W - 2 * PAD;
+  const lines: string[][] = [[]];
+  let w = 0;
+  for (const it of items) {
+    const iw = g.measureText(it).width + 2 * pad;
+    if (w && w + gap + iw > maxW) {
+      lines.push([]);
+      w = 0;
+    }
+    lines[lines.length - 1].push(it);
+    w += (w ? gap : 0) + iw;
+  }
+  for (const line of lines) {
+    const ws = line.map((it) => g.measureText(it).width + 2 * pad);
+    let x = (STORY_W - (ws.reduce((a, b) => a + b, 0) + gap * (line.length - 1))) / 2;
+    line.forEach((it, i) => {
+      g.fillStyle = 'rgba(255,255,255,.1)';
+      g.beginPath();
+      g.roundRect(x, y, ws[i], h, h / 2);
+      g.fill();
+      text(g, it, x + ws[i] / 2, y + 37, 30, { align: 'center', weight: 400, font: TEXT });
+      x += ws[i] + gap;
+    });
+    y += h + gap;
+  }
+  return y;
+}
+
+const secs = (x: number) => `${x.toFixed(1).replace('.', DS)}`;
+
 /** The closing card: the whole set in numbers. k: 0..1 through the card, for a short fade-in. */
 export function drawEndCard(g: CanvasRenderingContext2D, last: HTMLCanvasElement, an: Analysis, o: StoryOpts, info: FrameInfo, k: number) {
   backdrop(g, last);
@@ -237,25 +288,51 @@ export function drawEndCard(g: CanvasRenderingContext2D, last: HTMLCanvasElement
   const reps = an.reps;
   const avg = reps.length ? Math.round(reps.reduce((s, r) => s + r.score, 0) / reps.length) : null;
   const cx = STORY_W / 2;
-  text(g, tt('Technika'), cx, SAFE_TOP + 250, 44, { align: 'center', color: C.mute, weight: 400, font: TEXT });
-  text(g, avg === null ? '–' : String(avg), cx, SAFE_TOP + 480, 260, { align: 'center', color: scoreColor(avg) });
-  text(g, tt('/ 100, średnio z powtórzeń'), cx, SAFE_TOP + 540, 36, { align: 'center', color: C.mute, weight: 400, font: TEXT });
+  if (info.record) {
+    // a gold pill: "NEW RECORD" and what it is
+    g.font = `400 30px ${TEXT}`;
+    const tw = Math.max(g.measureText(info.record).width, 260) + 120;
+    const x = (STORY_W - tw) / 2, y = SAFE_TOP + 128;
+    g.fillStyle = '#f5b301';
+    g.beginPath();
+    g.roundRect(x, y, tw, 96, 48);
+    g.fill();
+    g.fillStyle = '#1a1300';
+    star(g, x + 52, y + 48, 22);
+    text(g, tt('NOWY REKORD'), x + 88, y + 42, 32, { color: '#1a1300' });
+    text(g, info.record, x + 88, y + 78, 30, { color: '#1a1300', weight: 400, font: TEXT });
+  }
+  text(g, tt('Technika'), cx, SAFE_TOP + 285, 40, { align: 'center', color: C.mute, weight: 400, font: TEXT });
+  text(g, avg === null ? '–' : String(avg), cx, SAFE_TOP + 460, 200, { align: 'center', color: scoreColor(avg) });
+  text(g, tt('/ 100, średnio z powtórzeń'), cx, SAFE_TOP + 510, 32, { align: 'center', color: C.mute, weight: 400, font: TEXT });
+
   const mcv = reps.map((r) => r.mcv).filter((v): v is number => v !== null);
   const pw = reps.map((r) => r.powerW).filter((v): v is number => v !== null);
-  const cells: [string, string][] = [[String(reps.length), tt('powtórzeń')]];
-  if (o.metrics && mcv.length) cells.push([num(Math.max(...mcv)), tt('m/s, najszybsze')]);
-  if (o.metrics && pw.length) cells.push([String(Math.round(Math.max(...pw))), tt('W, moc maks.')]);
-  if (o.metrics && an.velocityLoss !== null) cells.push([`${Math.round(an.velocityLoss * 100)}%`, tt('spadek prędkości')]);
-  if (o.metrics && info.rir) cells.push([info.rir, tt('powt. w zapasie (RIR)')]);
-  if (o.metrics && info.e1rm) cells.push([`~${Math.round(info.e1rm)} kg`, tt('szac. maksimum (1RM)')]);
+  const items: [string, string][] = [[String(reps.length), tt('powtórzeń')]];
+  if (o.metrics && info.rir) items.push([info.rir, tt('powt. w zapasie (RIR)')]);
+  if (o.metrics && info.e1rm) items.push([`~${Math.round(info.e1rm)} kg`, tt('szac. maksimum (1RM)')]);
+  if (o.metrics && mcv.length) items.push([num(Math.max(...mcv)), tt('m/s, najszybsze')]);
+  if (o.metrics && pw.length) items.push([String(Math.round(Math.max(...pw))), tt('W, moc maks.')]);
+  if (o.metrics && an.velocityLoss !== null) items.push([`${Math.round(an.velocityLoss * 100)}%`, tt('spadek prędkości')]);
+  const t = tempoOf(reps);
+  if (t) items.push([`${secs(t.ecc)}–${secs(t.pause)}–${secs(t.con)}`, tt('tempo: dół, pauza, góra (s)')]);
+  const cons = consistencyOf(reps);
+  if (cons !== null) items.push([`${cons}%`, tt('powtarzalność ruchu')]);
+  if (reps.length) items.push([`${Math.round(tutOf(reps))} s`, tt('czas pod napięciem')]);
+  const tiles = items.slice(0, 6);
+  const rest = items.slice(6).map(([v, l]) => `${l}: ${v}`);
+  const fresh = freshVelocity(reps);
+  const zone = o.metrics && fresh !== null ? zoneOf(an.exercise, fresh) : null;
+  if (zone) rest.push(`${tt('strefa')}: ${zone.name}`);
+
   const gap = 16;
-  const per = cells.length > 4 ? 3 : cells.length === 4 ? 2 : cells.length;
+  const per = tiles.length >= 3 ? 3 : tiles.length;
   const cw = (STORY_W - 2 * PAD - gap * (per - 1)) / per;
-  cells.forEach(([v, l], i) => stat(g, PAD + (i % per) * (cw + gap), SAFE_TOP + 600 + Math.floor(i / per) * 146, cw, v, l));
-  const rows = Math.ceil(cells.length / per);
-  const by = SAFE_TOP + 600 + rows * 146 + 30;
-  const bh = SAFE_BOTTOM - 110 - by;
-  if (bh > 120) {
+  const ty = SAFE_TOP + 545;
+  tiles.forEach(([v, l], i) => stat(g, PAD + (i % per) * (cw + gap), ty + Math.floor(i / per) * 146, cw, v, l));
+  const by = chips(g, rest, ty + Math.ceil(tiles.length / per) * 146 + 6) + 14;
+  const bh = SAFE_BOTTOM - 100 - by;
+  if (bh > 150) {
     text(g, o.metrics && mcv.length ? tt('Prędkość kolejnych powtórzeń, m/s') : tt('Ocena kolejnych powtórzeń'), STORY_W / 2, by + 30, 30, { align: 'center', color: C.mute, weight: 400, font: TEXT });
     const n = reps.length || 1;
     const bw = Math.min(110, (STORY_W - 2 * PAD - 12 * (n - 1)) / n);
@@ -272,7 +349,7 @@ export function drawEndCard(g: CanvasRenderingContext2D, last: HTMLCanvasElement
       text(g, o.metrics && r.mcv !== null ? num(r.mcv) : String(r.score), x + bw / 2, by + bh - h - 10, 26, { align: 'center' });
     });
   }
-  drawMark(g, cx - 150, SAFE_BOTTOM - 70, 52);
-  text(g, tt('Analiza techniki: Pion'), cx - 84, SAFE_BOTTOM - 30, 40, { weight: 600 });
+  drawMark(g, cx - 150, SAFE_BOTTOM - 62, 52);
+  text(g, tt('Analiza techniki: Pion'), cx - 84, SAFE_BOTTOM - 22, 40, { weight: 600 });
   g.globalAlpha = 1;
 }

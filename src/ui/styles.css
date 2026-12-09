@@ -416,3 +416,8 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 .stat b.up{color:var(--good,#0b7a41)}.stat b.down{color:var(--bad,#b42318)}
 .seg.tight{max-width:100%;overflow-x:auto}
 .seg.tight button{white-space:nowrap;padding:8px 10px}
+/* personal-record banner on a report */
+.record{display:flex;gap:14px;align-items:center;padding:14px 18px;border-radius:14px;background:var(--plate-soft);margin-bottom:16px}
+.record svg{flex:none;color:var(--plate)}
+.record div{display:grid;gap:2px}
+.record b{font-family:var(--display);font-size:20px}

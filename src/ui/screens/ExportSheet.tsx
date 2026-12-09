@@ -8,6 +8,7 @@ import { drawOverlayAt } from '../overlay';
 import { LOCALE, tt, ttf } from '../../i18n';
 import { estimateRIR, rirText, setsOf } from '../../engine/vbt';
 import { maxima } from '../../store/training';
+import { recordsOf } from '../../store/records';
 import { useSessions } from './History';
 
 type Format = 'story' | 'original';
@@ -33,8 +34,10 @@ export function ExportSheet({ s, url, onClose }: { s: Session; url: string; onCl
     const share = a.profile.loadKg > 0 && m ? Math.min(100, (a.profile.loadKg / m.kg) * 100) : null;
     const sets = setsOf(a.reps);
     const r = sets.length ? estimateRIR(a.exercise, sets[sets.length - 1], share) : null;
-    return { e1rm: ex.usesLoad && a.profile.loadKg > 0 ? (m?.kg ?? null) : null, rir: r ? rirText(r) : null };
-  }, [rows, a, ex]);
+    // speed-based records only when the speed is on the video
+    const rec = recordsOf(s.id, rows ?? []).find((x) => metrics || x.kind === 'load' || x.kind === 'score');
+    return { e1rm: ex.usesLoad && a.profile.loadKg > 0 ? (m?.kg ?? null) : null, rir: r ? rirText(r) : null, record: rec?.text ?? null };
+  }, [rows, a, ex, s.id, metrics]);
   const sub = () => {
     const parts: string[] = [];
     if (ex.usesLoad && a.profile.loadKg) parts.push(`${a.profile.loadKg} kg`);

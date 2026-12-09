@@ -85,4 +85,9 @@ export const Icon = {
       <path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5" />
     </svg>
   ),
+  trophy: () => (
+    <svg viewBox="0 0 24 24" {...S} width="28" height="28" aria-hidden="true">
+      <path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8" />
+    </svg>
+  ),
 };
