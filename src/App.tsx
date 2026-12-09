@@ -19,6 +19,8 @@ import { Setup } from './ui/screens/Setup';
 import { Trim } from './ui/screens/Trim';
 import { Workout } from './ui/screens/Workout';
 import { tt, ttf } from './i18n';
+import { listenNativeAuth, takeAuthReturn } from './auth/account';
+import { startSync } from './auth/sync';
 
 export type Route =
   | { name: 'home' }
@@ -100,6 +102,18 @@ export function App() {
       setRoute({ name: 'account' });
       toast(msg);
     }).catch(() => {});
+    // back from Apple, Google or Facebook: "#auth=<one-time code>"
+    if (/[#&]auth(-error)?=/.test(location.hash))
+      takeAuthReturn(location.hash).then((msg) => {
+        history.replaceState(null, '', location.pathname + '#historia');
+        setRoute({ name: 'history' });
+        if (msg) toast(msg);
+      });
+    listenNativeAuth((msg) => {
+      setRoute({ name: 'history' });
+      toast(msg);
+    }).catch(() => {});
+    startSync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

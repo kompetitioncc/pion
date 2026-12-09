@@ -17,6 +17,7 @@ function write(k: string, v: unknown) {
   } catch {
     /* storage unavailable */
   }
+  if (k === K.profile || k === K.loads) window.dispatchEvent(new Event('pion:prefs'));
 }
 
 export const getProfile = (): Omit<Profile, 'loadKg'> => read(K.profile, { heightCm: 175, massKg: 75 });

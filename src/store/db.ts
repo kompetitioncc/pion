@@ -164,7 +164,9 @@ export async function listSessions(): Promise<SessionMeta[]> {
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export async function deleteSession(id: string) {
+/** Deletes an analysis; `remember` (default) also removes it from the account at the next sync. */
+export async function deleteSession(id: string, remember = true) {
+  if (remember && !id.startsWith('sample')) setTombstones([...tombstones(), id]);
   await tx('readwrite', (st) => st.delete(id));
   await tx('readwrite', (st) => st.delete(id), 'videos');
 }
@@ -204,4 +206,48 @@ export async function getVideo(id: string): Promise<Blob | null> {
 
 export async function hasVideos(): Promise<string[]> {
   return (await tx<IDBValidKey[]>('readonly', (st) => st.getAllKeys(), 'videos')).map(String);
+}
+
+// ---------- moving an analysis between devices (account sync) ----------
+
+const TOMB = 'pion.tomb';
+const f32 = (a: Float32Array | Int32Array) => {
+  const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const unb = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+
+/** An analysis as stored here, as JSON text: the skeleton as base64 arrays, the stills, no video. */
+export async function exportSession(id: string): Promise<{ createdAt: number; exercise: string; meta: Omit<SessionMeta, 'thumb'>; blob: string } | null> {
+  const r = await tx<Stored | undefined>('readonly', (st) => st.get(id));
+  if (!r || r.sample) return null;
+  const meta = (await listSessions()).find((m) => m.id === id)!;
+  const { thumb: _t, ...m } = meta;
+  void _t;
+  const blob = JSON.stringify({ v: 1, id: r.id, createdAt: r.createdAt, analysis: r.analysis, thumbs: r.thumbs, t: f32(r.t), p: f32(r.p), s: f32(r.s), lm: f32(r.lm), idx: f32(r.idx) });
+  return { createdAt: r.createdAt, exercise: r.analysis.exercise, meta: m, blob };
+}
+
+export async function importSession(json: string | object): Promise<void> {
+  const o = (typeof json === 'string' ? JSON.parse(json) : json) as { id: string; createdAt: number; analysis: Stored['analysis']; thumbs: string[]; t: string; p: string; s: string; lm: string; idx: string };
+  const row: Stored = { id: o.id, createdAt: o.createdAt, analysis: o.analysis, thumbs: o.thumbs, t: new Float32Array(unb(o.t)), p: new Float32Array(unb(o.p)), s: new Float32Array(unb(o.s)), lm: new Float32Array(unb(o.lm)), idx: new Int32Array(unb(o.idx)) };
+  await tx('readwrite', (st) => st.put(row));
+}
+
+/** Analyses deleted here since the last sync, so the account forgets them too. */
+export function tombstones(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(TOMB) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+export function setTombstones(ids: string[]) {
+  try {
+    localStorage.setItem(TOMB, JSON.stringify(ids.slice(-500)));
+  } catch {
+    /* ignore */
+  }
 }

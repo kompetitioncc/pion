@@ -10,6 +10,8 @@ import { clearWorkouts } from '../../store/workout';
 import { Mark } from '../icons';
 import { StravaPanel } from './StravaPanel';
 import { BugSheet } from './Feedback';
+import { AccountPanel } from './SignIn';
+import { accountsAvailable } from '../../auth/account';
 import { tt, ttf, LOCALE, lang, setLang } from '../../i18n';
 
 const LEGAL = { terms: '#regulamin', privacy: '#prywatnosc' };
@@ -160,6 +162,7 @@ export function Account() {
       </div>
       <div className="two" style={{ alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 16 }}>
+          {accountsAvailable() && <AccountPanel />}
           {billing.kind === 'beta' ? (
             <div className="plan">
               <div>
@@ -263,7 +266,7 @@ export function Account() {
           {billing.kind === 'beta' && (
             <p className="small">{tt('W becie możesz sam wysłać zespołowi wybraną analizę (szkielet ruchu, wyniki i Twoje poprawki, opcjonalnie nagranie), żeby pomóc dopracować model. Bez Twojego kliknięcia nic nie jest wysyłane, a wysłaną analizę wycofasz z jej raportu.')}</p>
           )}
-          <p className="muted small">{tt('Nie mamy kont użytkowników ani analityki. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
+          <p className="muted small">{tt('Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo), treningi i plan na serwerze Pion, żeby nie zginęły przy zmianie telefonu. Nie używamy analityki ani reklam. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
           {!confirm ? (
             <div>
               <button className="btn danger" onClick={() => setConfirm(true)}>

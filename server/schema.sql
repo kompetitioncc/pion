@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 );
 CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions(user_id);
 
--- Analysis history synced from the app: the summary as JSON (no video, no landmarks).
+-- Analysis history synced from the app: the summary as JSON here; the full analysis (skeleton, stills, no video)
+-- in the file store under u/<user>/s/<id>.
 CREATE TABLE IF NOT EXISTS analyses (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   id TEXT NOT NULL,
@@ -125,3 +126,6 @@ CREATE TABLE IF NOT EXISTS coach_usage (
   output_tokens INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (who, day)
 );
+
+-- one-time steps of a login: OAuth state (10 min) and the code handed back to the app (2 min)
+CREATE TABLE IF NOT EXISTS auth_flow (k TEXT PRIMARY KEY, v TEXT NOT NULL, expires_at INTEGER NOT NULL);

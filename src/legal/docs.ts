@@ -68,7 +68,7 @@ export function terms(o: Operator | null = operator()): LegalDoc {
       {
         h: tt('4. Zawarcie i zakończenie umowy'),
         p: [
-          tt('Umowa o korzystanie z darmowej wersji aplikacji zostaje zawarta, gdy uruchamiasz aplikację, i trwa, dopóki z niej korzystasz. Pion nie zakłada kont: możesz zakończyć umowę w każdej chwili, usuwając aplikację lub wybierając w ustawieniach „Usuń wszystkie dane z urządzenia”.'),
+          tt('Umowa o korzystanie z darmowej wersji aplikacji zostaje zawarta, gdy uruchamiasz aplikację, i trwa, dopóki z niej korzystasz. Konto jest dobrowolne. Możesz zakończyć umowę w każdej chwili, usuwając aplikację lub wybierając w ustawieniach „Usuń wszystkie dane z urządzenia”, a jeśli masz konto, także „Usuń konto”.'),
           tt('Umowa o Pion Pro zostaje zawarta w chwili zakupu subskrypcji (także rozpoczęcia okresu próbnego) i trwa do końca opłaconego okresu, w którym ją anulujesz.'),
         ],
       },
@@ -142,7 +142,7 @@ export function privacy(o: Operator | null = operator()): LegalDoc {
         p: [
           tt('Nagrania, punkty ciała wykryte w klatkach, wyniki analiz, kadry z powtórzeń, wzrost i masa ciała, plan treningowy i zaimportowane treningi cardio są zapisywane w pamięci aplikacji na Twoim urządzeniu (IndexedDB i localStorage). Model ruchu działa na urządzeniu, więc obraz z kamery i nagrania nie są nigdzie wysyłane. Sprzedawca nie ma do tych danych dostępu.'),
           tt('Możesz w każdej chwili usunąć pojedynczą analizę albo wszystko naraz (Konto, „Usuń wszystkie dane z urządzenia”). Domyślnie aplikacja trzyma 30 ostatnich nagrań, żeby można było je obejrzeć z liniami; zapisywanie nagrań wyłączysz w ustawieniach.'),
-          tt('Pion nie zakłada kont, nie używa analityki, reklam ani plików śledzących. Wyjątkiem są dane, które sam wyślesz w czasie testów (niżej). Pamięć przeglądarki służy wyłącznie działaniu aplikacji, więc nie wymaga zgody na pliki cookies.'),
+          tt('Pion nie używa analityki, reklam ani plików śledzących. Poza urządzenie trafia tylko to, co opisujemy niżej: historia na koncie, jeśli się zalogujesz, i dane, które sam wyślesz w czasie testów. Pamięć przeglądarki służy wyłącznie działaniu aplikacji, więc nie wymaga zgody na pliki cookies.'),
         ],
       },
       {
@@ -164,6 +164,14 @@ export function privacy(o: Operator | null = operator()): LegalDoc {
         p: [
           tt('Połączenie ze Stravą przechodzi przez serwer Pion. Serwer wymienia kod autoryzacji na klucze dostępu, szyfruje je i oddaje aplikacji; zaszyfrowane klucze są przechowywane na Twoim urządzeniu, a serwer ich nie zapisuje. Gdy synchronizujesz, serwer pobiera listę Twoich treningów cardio i przekazuje ją do aplikacji; gdy wysyłasz serię, przekazuje do Stravy jej opis (ćwiczenie, serie, powtórzenia, ciężar, prędkość), bez wideo.'),
           tt('Podstawa: Twoje żądanie wykonania usługi (art. 6 ust. 1 lit. b RODO). Odbiorcą danych jest Strava, Inc. (USA), działająca na swoich zasadach. Połączenie zerwiesz w aplikacji (Konto, Strava) albo w ustawieniach Stravy.'),
+        ],
+      },
+      {
+        h: tt('Konto i historia na koncie (jeśli się zalogujesz)'),
+        p: [
+          tt('Konto jest dobrowolne. Logujesz się kodem wysłanym na e-mail albo przez Apple, Google lub Facebooka. Zapisujemy wtedy identyfikator konta, adres e-mail (jeśli go podasz lub dostawca go przekaże), imię i nazwisko (jeśli dostawca je przekaże), identyfikator konta u dostawcy logowania oraz zaszyfrowany skrót klucza sesji każdego zalogowanego urządzenia z datą ostatniego użycia i opisem przeglądarki lub systemu. Od Apple, Google i Facebooka nie dostajemy haseł ani dostępu do Twoich kont, tylko potwierdzenie tożsamości.'),
+          tt('Po zalogowaniu historia jest zapisywana na serwerze Pion, żeby nie zginęła przy zmianie telefonu i była dostępna na innych urządzeniach: wyniki analiz, szkielet ruchu, kadry z powtórzeń, ukończone treningi, plan treningowy, wzrost, masa ciała i ostatnie ciężary. Nagrania wideo nie są wysyłane i zostają na urządzeniu.'),
+          tt('Podstawa: wykonanie umowy, czyli prowadzenie konta i historii, o które prosisz (art. 6 ust. 1 lit. b RODO). Dane trzymamy, dopóki masz konto. Konto usuniesz w aplikacji (Konto, „Usuń konto”): wtedy usuwamy z serwera konto, historię, treningi, plan i analizy wysłane w czasie testów, a zgłoszenia błędów pozbawiamy powiązania z Tobą i adresu e-mail. Dane przechowujemy w usługach Cloudflare, Inc.; kod logowania wysyła e-mailem Resend, Inc. (USA). Przekazanie danych do USA odbywa się na podstawie standardowych klauzul umownych lub programu EU-U.S. Data Privacy Framework. Apple, Google i Meta przetwarzają dane logowania jako odrębni administratorzy, na swoich zasadach.'),
         ],
       },
       {

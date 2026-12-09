@@ -22,6 +22,10 @@ BETA = "1"
 APP_ORIGINS = ""
 TRIAL_DAYS = "7"
 
+# Accounts (server/auth.ts) and synced history (server/sync.ts) use the same D1 and KV. Sign-in methods switch
+# on with their secrets: RESEND_API_KEY + MAIL_FROM (e-mail codes), GOOGLE_CLIENT_ID/SECRET,
+# FACEBOOK_APP_ID/SECRET, APPLE_CLIENT_ID/TEAM_ID/KEY_ID/PRIVATE_KEY. Redirect URI for each provider:
+# https://<host>/api/auth/<google|facebook|apple>/callback. See docs/APPSTORE.md.
 # Beta data (bug reports, analyses testers choose to send): rows in D1, skeletons and videos in KV.
 # Schema: server/schema.sql. Admin view: /api/admin (secret ADMIN_PASSWORD).
 [[d1_databases]]

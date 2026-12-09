@@ -1,6 +1,6 @@
-// Pion web subscription API: a Cloudflare Worker in front of Stripe.
-// Stateless: Stripe is the source of truth, the app holds a signed licence token
-// that only names the Stripe customer. No database, no user accounts.
+// Pion API: a Cloudflare Worker. Subscriptions: Stripe is the source of truth, the app holds a signed licence
+// token that only names the Stripe customer. Accounts and synced history: server/auth.ts and server/sync.ts
+// (D1 + KV). Beta bug reports and sent analyses: server/data.ts.
 //
 // Routes
 //   GET  /api/price                   formatted monthly price
@@ -21,10 +21,12 @@
 //   POST /api/strava/disconnect            (Bearer sealed) revokes access at Strava
 
 import { gate, noindex, testerOf, type BetaEnv } from './beta';
+import { authRoute, userOf, type AuthEnv } from './auth';
 import { dataRoute, type DataEnv, type Who } from './data';
+import { syncRoute, type SyncEnv } from './sync';
 import { HttpError } from './http';
 
-export interface Env extends BetaEnv, DataEnv {
+export interface Env extends BetaEnv, DataEnv, AuthEnv, SyncEnv {
   STRIPE_SECRET_KEY: string;
   STRIPE_PRICE_ID: string;
   LICENSE_SECRET: string;
@@ -329,6 +331,11 @@ async function route(req: Request, env: Env, who: Who, ctx?: Ctx): Promise<unkno
   const url = new URL(req.url);
   const p = url.pathname;
   if (p.startsWith('/api/strava/')) return stravaRoute(req, env, url, p);
+  if (p.startsWith('/api/auth/') || p === '/api/me') {
+    const out = await authRoute(req, env, url, who.userId, who.tester, (u) => stravaReturn(env, u));
+    if (out !== undefined) return out;
+  }
+  if (p.startsWith('/api/sync')) return syncRoute(req, env, p, who.userId);
   if (p === '/api/feedback' || p.startsWith('/api/contrib') || p.startsWith('/api/admin')) {
     const out = await dataRoute(req, env, p, who, ctx);
     if (out !== undefined) return out;
@@ -418,10 +425,14 @@ interface Ctx {
 
 export default {
   async fetch(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
+    const path = new URL(req.url).pathname;
     selfOrigin = new URL(req.url).origin;
-    const admin = new URL(req.url).pathname.startsWith('/api/admin');
-    // closed beta: the gate first (the admin pages have their own password), then the app's files
-    if ((env.BETA === '1' || env.BETA_CODES) && !admin) {
+    const uid = path.startsWith('/api/') ? await userOf(req, env).catch(() => null) : null;
+    // past the gate without the invite cookie: the admin pages (own password), the sign-in providers coming
+    // back (Apple posts cross-site, so the cookie is not sent) and requests from a signed-in app
+    const open = path.startsWith('/api/admin') || /^\/api\/auth\/(apple|google|facebook)\/callback$/.test(path) || !!uid;
+    // closed beta: the gate first, then the app's files
+    if ((env.BETA === '1' || env.BETA_CODES) && !open) {
       const g = await gate(req, env);
       if (g) return g;
       if (!new URL(req.url).pathname.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));
@@ -430,14 +441,14 @@ export default {
     const cors: Record<string, string> = origins(env).includes(origin)
       ? {
           'access-control-allow-origin': origin,
-          'access-control-allow-headers': 'authorization, content-type',
+          'access-control-allow-headers': 'authorization, content-type, x-pion-session',
           'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
           vary: 'origin',
         }
       : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
-      const out = await route(req, env, { tester: testerOf(req), userId: null }, ctx);
+      const out = await route(req, env, { tester: testerOf(req), userId: uid }, ctx);
       if (out instanceof Response) return out;
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
     } catch (e) {

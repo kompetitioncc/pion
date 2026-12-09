@@ -5,6 +5,8 @@ import type { ExerciseId } from '../../engine/types';
 import { listSessions, type SessionMeta } from '../../store/db';
 import { getCardio, type Cardio } from '../../store/training';
 import { finished, summary } from '../../store/workout';
+import { accountsAvailable, currentUser } from '../../auth/account';
+import { anyProvider, SignIn, useProviders, useUser } from './SignIn';
 import { tt, ttf, LOCALE, DS } from '../../i18n';
 
 export const scoreClass = (s: number | null) => (s === null ? '' : s >= 80 ? 's-good' : s >= 60 ? 's-warn' : 's-bad');
@@ -199,6 +201,26 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
 }
 
 export function History() {
+  const user = useUser();
+  const prov = useProviders();
+  if (accountsAvailable() && !user && anyProvider(prov))
+    return (
+      <div className="wrap">
+        <div className="top">
+          <div>
+            <h1>{tt('Historia')}</h1>
+            <p className="lede">{tt('Historia analiz, treningów i postępów jest zapisywana na Twoim koncie.')}</p>
+          </div>
+        </div>
+        <div style={{ maxWidth: 520 }}>
+          <SignIn title={tt('Zaloguj się, żeby zobaczyć historię')} lede={tt('Analizy z tego urządzenia trafią na konto po zalogowaniu, więc nic nie zginie. Nagrania wideo zostają na telefonie.')} />
+        </div>
+      </div>
+    );
+  return <HistoryList />;
+}
+
+function HistoryList() {
   const rows = useSessions();
   const kinds = useMemo(() => [...new Set((rows ?? []).map((r) => r.exercise))], [rows]);
   const [ex, setEx] = useState<ExerciseId | null>(null);
@@ -210,7 +232,7 @@ export function History() {
       <div className="top">
         <div>
           <h1>{tt('Historia')}</h1>
-          <p className="lede">{tt('Wynik techniki w kolejnych sesjach. Dane są tylko na tym urządzeniu.')}</p>
+          <p className="lede">{accountsAvailable() && currentUser() ? tt('Wynik techniki w kolejnych sesjach, zapisany na Twoim koncie.') : tt('Wynik techniki w kolejnych sesjach. Dane są tylko na tym urządzeniu.')}</p>
         </div>
         {kinds.length > 1 && (
           <div className="seg" role="group" aria-label={tt('Ćwiczenie')}>
