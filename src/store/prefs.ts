@@ -1,7 +1,7 @@
 // Small preferences in localStorage, each read wrapped so a blocked storage never breaks the app.
 import type { ExerciseId, Profile } from '../engine/types';
 
-const K = { profile: 'pion.profile', loads: 'pion.loads', uses: 'pion.uses', onboarded: 'pion.onboarded', voice: 'pion.voice' };
+const K = { profile: 'pion.profile', loads: 'pion.loads', uses: 'pion.uses', onboarded: 'pion.onboarded', voice: 'pion.voice', keepVideo: 'pion.keepVideo' };
 
 function read<T>(k: string, d: T): T {
   try {
@@ -26,6 +26,9 @@ export const getLoad = (ex: ExerciseId): number => read<Record<string, number>>(
 export const setLoad = (ex: ExerciseId, kg: number) => write(K.loads, { ...read<Record<string, number>>(K.loads, {}), [ex]: kg });
 
 export const getVoice = () => read(K.voice, true);
+/** Keep the original recording on the device, so the report can draw its lines on it later. */
+export const getKeepVideo = () => read(K.keepVideo, true);
+export const setKeepVideo = (on: boolean) => write(K.keepVideo, on);
 export const setVoice = (on: boolean) => write(K.voice, on);
 
 /** Free plan: analyses used in the last 7 days. */

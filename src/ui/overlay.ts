@@ -151,3 +151,34 @@ export function frameAt(an: Analysis, t: number): number {
   if (lo > 0 && Math.abs(F[lo - 1].t - t) < Math.abs(F[lo].t - t)) return lo - 1;
   return lo;
 }
+
+/**
+ * Overlay for any moment t, not just stored frames: the pose is interpolated between the two
+ * nearest frames, so lines stay glued to the body on smooth video even though ~15 fps are stored.
+ */
+export function drawOverlayAt(g: CanvasRenderingContext2D, an: Analysis, t: number, o: DrawOpts = {}) {
+  const F = an.frames;
+  if (!F.length) return;
+  const i = frameAt(an, t);
+  let a = i, b = i;
+  if (F[i].t <= t && i + 1 < F.length) b = i + 1;
+  else if (F[i].t > t && i > 0) a = i - 1;
+  const A = F[a], B = F[b];
+  if (!A.pose || !B.pose || a === b || B.t - A.t > 0.25) {
+    drawOverlay(g, an, i, o);
+    return;
+  }
+  const u = Math.min(1, Math.max(0, (t - A.t) / (B.t - A.t)));
+  const pose: Pose = A.pose.map((l, k) => ({
+    x: l.x + (B.pose![k].x - l.x) * u,
+    y: l.y + (B.pose![k].y - l.y) * u,
+    v: Math.min(l.v, B.pose![k].v),
+    z: l.z,
+  }));
+  const p = A.p !== null && B.p !== null ? A.p + (B.p - A.p) * u : A.p ?? B.p;
+  const ex = EXERCISES[an.exercise];
+  const ctx = ctxOf(an);
+  const ghost =
+    ex.ghost && ex.ghost.views.includes(an.view) && p !== null ? ex.ghost.build(pose, ctx, Math.min(1, Math.max(0, p))) : null;
+  drawPose(g, pose, ex, ctx, segsAt(an, i), ghost, o);
+}

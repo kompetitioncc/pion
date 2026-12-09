@@ -3,6 +3,7 @@ import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import type { ExerciseId } from '../../engine/types';
 import { listSessions, type SessionMeta } from '../../store/db';
+import { getCardio, type Cardio } from '../../store/training';
 
 export const scoreClass = (s: number | null) => (s === null ? '' : s >= 80 ? 's-good' : s >= 60 ? 's-warn' : 's-bad');
 export const fmtDate = (t: number) =>
@@ -34,7 +35,7 @@ export function SessionList({ limit, rows: given }: { limit?: number; rows?: Ses
   if (!rows.length)
     return (
       <div className="panel">
-        <p>Tu pojawią się Twoje analizy. Nagrania nie są zapisywane: zostaje tylko szkielet ruchu, wynik i po jednym kadrze z każdego powtórzenia.</p>
+        <p>Tu pojawią się Twoje analizy. Wszystko zostaje na tym urządzeniu: wynik, szkielet ruchu, kadry powtórzeń i nagranie (możesz to wyłączyć w Koncie).</p>
       </div>
     );
   const cap = plan.active ? Infinity : 5;
@@ -113,6 +114,88 @@ function Trend({ rows }: { rows: SessionMeta[] }) {
   );
 }
 
+const CARDIO_NAME: Record<string, string> = { Run: 'Bieg', Ride: 'Rower', Walk: 'Marsz', Hike: 'Wędrówka', Swim: 'Pływanie', Rowing: 'Wioślarz', VirtualRide: 'Rower (trenażer)', VirtualRun: 'Bieg (bieżnia)', Elliptical: 'Orbitrek' };
+export const cardioName = (t: string) => CARDIO_NAME[t] ?? t;
+const num = (v: number) => Math.round(v).toLocaleString('pl-PL');
+
+/** Training days: every analysis and imported cardio activity, grouped by date, with the day's volume. */
+function Journal({ rows }: { rows: SessionMeta[] }) {
+  const { go } = useApp();
+  const [cardio, setCardio] = useState<Cardio[]>(getCardio);
+  useEffect(() => {
+    const on = () => setCardio(getCardio());
+    window.addEventListener('pion:training', on);
+    return () => window.removeEventListener('pion:training', on);
+  }, []);
+  const days = useMemo(() => {
+    const m = new Map<string, { t: number; s: SessionMeta[]; c: Cardio[] }>();
+    const at = (t: number) => {
+      const k = new Date(t).toDateString();
+      if (!m.has(k)) m.set(k, { t, s: [], c: [] });
+      return m.get(k)!;
+    };
+    for (const r of rows) if (!r.sample) at(r.createdAt).s.push(r);
+    for (const c of cardio) at(c.start).c.push(c);
+    return [...m.values()].sort((a, b) => b.t - a.t).slice(0, 14);
+  }, [rows, cardio]);
+  if (!days.length) return null;
+  return (
+    <section className="section">
+      <h2 style={{ marginBottom: 12 }}>Dziennik</h2>
+      <div className="log">
+        {days.map((d) => {
+          const sets = d.s.reduce((a, r) => a + Math.max(1, r.sets.length), 0);
+          const reps = d.s.reduce((a, r) => a + r.reps, 0);
+          const vol = d.s.reduce((a, r) => a + (EXERCISES[r.exercise].usesLoad ? r.loadKg * r.reps : 0), 0);
+          const min = d.c.reduce((a, c) => a + c.movingS / 60, 0);
+          const sum = [
+            sets ? `${sets} ${sets === 1 ? 'seria' : sets < 5 ? 'serie' : 'serii'}` : '',
+            reps ? `${reps} powt.` : '',
+            vol ? `${num(vol)} kg objętości` : '',
+            min ? `${num(min)} min cardio` : '',
+          ].filter(Boolean);
+          return (
+            <div className="log-day" key={d.t}>
+              <h3>{new Date(d.t).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+              <p className="log-sum">{sum.join(' · ')}</p>
+              <div className="list">
+                {d.s.map((r) => (
+                  <button key={r.id} className="item" onClick={() => go({ name: 'report', id: r.id })}>
+                    {r.thumb ? <img className="th" src={r.thumb} alt="" /> : <div className="th" />}
+                    <div>
+                      <div className="t">{EXERCISES[r.exercise].name}</div>
+                      <div className="s">
+                        {r.sets.length > 1 ? r.sets.join(' + ') : r.reps} powt.
+                        {r.loadKg && EXERCISES[r.exercise].usesLoad ? `, ${r.loadKg} kg` : ''}
+                        {r.fresh ? `, ${r.fresh.toFixed(2).replace('.', ',')} m/s` : ''}
+                      </div>
+                    </div>
+                    <span className={`score-pill ${scoreClass(r.score)}`}>{r.score ?? '–'}</span>
+                  </button>
+                ))}
+                {d.c.map((c) => (
+                  <div key={c.id} className="item static" style={{ gridTemplateColumns: '64px minmax(0,1fr) auto' }}>
+                    <div className="cardio-ic">{cardioName(c.type).slice(0, 4)}</div>
+                    <div>
+                      <div className="t">{c.name || cardioName(c.type)}</div>
+                      <div className="s">
+                        {cardioName(c.type)}, {num(c.movingS / 60)} min
+                        {c.distanceM ? `, ${(c.distanceM / 1000).toFixed(1).replace('.', ',')} km` : ''}
+                        {c.avgHr ? `, śr. tętno ${num(c.avgHr)}` : ''}
+                      </div>
+                    </div>
+                    <span className="s strava">{c.kcal ? `${num(c.kcal)} kcal` : 'Strava'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function History() {
   const rows = useSessions();
   const kinds = useMemo(() => [...new Set((rows ?? []).map((r) => r.exercise))], [rows]);
@@ -164,6 +247,7 @@ export function History() {
         </div>
       )}
       <SessionList rows={filtered} />
+      <Journal rows={rows ?? []} />
     </div>
   );
 }

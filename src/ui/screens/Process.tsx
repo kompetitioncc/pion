@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import { processVideo, type Progress } from '../../pose/processVideo';
-import { newId, saveSession } from '../../store/db';
-import { recordUse } from '../../store/prefs';
+import { newId, saveSession, saveVideo } from '../../store/db';
+import { getKeepVideo, recordUse } from '../../store/prefs';
 import { Icon } from '../icons';
-import { OV } from '../overlay';
+import { drawPose } from '../overlay';
 
 const mb = (b: number) => (b / 1048576).toFixed(1).replace('.', ',');
 
@@ -15,6 +15,7 @@ export function Process() {
   const [err, setErr] = useState<string | null>(null);
   const [ar, setAr] = useState('9/16');
   const [eta, setEta] = useState<number | null>(null);
+  const [count, setCount] = useState(0);
   const framesStart = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -26,11 +27,13 @@ export function Process() {
     const ac = new AbortController();
     let lastDraw = 0;
     const started = performance.now();
+    const ex = EXERCISES[pending.ex];
     processVideo(
+      pending.file,
       pending.url,
       pending.ex,
       pending.profile,
-      (p, v) => {
+      (p, frame) => {
         setProg(p);
         if (p.stage === 'frames') {
           if (p.done === 1) framesStart.current = performance.now();
@@ -41,25 +44,20 @@ export function Process() {
         }
         const c = canvas.current;
         if (!c || p.stage !== 'frames') return;
+        if (p.live) setCount(p.live.count);
         const now = performance.now();
-        if (now - lastDraw < 80 && p.done !== p.total) return;
+        if (now - lastDraw < 50 && p.done !== p.total) return;
         lastDraw = now;
-        if (c.width !== v.videoWidth) {
-          c.width = v.videoWidth;
-          c.height = v.videoHeight;
-          setAr(`${v.videoWidth}/${v.videoHeight}`);
+        // the live state is in the original video's pixels; the frame canvas is a scaled copy
+        if (c.width !== frame.width * 2) {
+          c.width = frame.width * 2;
+          c.height = frame.height * 2;
+          setAr(`${frame.width}/${frame.height}`);
         }
         const g = c.getContext('2d')!;
-        g.drawImage(v, 0, 0);
-        if (p.pose) {
-          const u = Math.max(3, c.width / 160);
-          g.fillStyle = OV.neutral;
-          for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
-            g.beginPath();
-            g.arc(p.pose[i].x, p.pose[i].y, u * 1.4, 0, 7);
-            g.fill();
-          }
-        }
+        g.drawImage(frame, 0, 0, c.width, c.height);
+        const L = p.live;
+        if (L?.pose && p.vw) drawPose(g, L.pose, ex, L.ctx, L.segs, L.ghost, { scale: c.width / p.vw });
       },
       ac.signal,
     )
@@ -67,6 +65,7 @@ export function Process() {
         const id = newId();
         recordUse();
         await saveSession({ id, createdAt: Date.now(), analysis, thumbs });
+        if (getKeepVideo()) await saveVideo(id, pending.file).catch(() => toast('Brak miejsca na zapis nagrania'));
         videoFor[id] = pending.url;
         window.dispatchEvent(new Event('pion:sessions'));
         console.info(`analysis took ${Math.round(performance.now() - started)} ms`);
@@ -110,6 +109,7 @@ export function Process() {
           <canvas ref={canvas} />
           <div className="hud">
             <span className="badge">{e.name}</span>
+            {prog?.stage === 'frames' && <span className="badge count">{count} powt.</span>}
           </div>
         </div>
         <div className="side">

@@ -1,15 +1,18 @@
 import { useApp } from '../../App';
-import { EXERCISE_LIST } from '../../engine/exercises';
+import { EXERCISE_LIST, EXERCISES } from '../../engine/exercises';
 import { FREE_PER_WEEK, usesThisWeek } from '../../store/prefs';
 import { Figure } from '../Figure';
 import { Icon } from '../icons';
 import { SessionList } from './History';
+import { itemText, nextDay, usePlan } from './Plan';
 
 const VIEW: Record<string, string> = { side: 'z boku', front: 'z przodu', oblique: 'pod kątem' };
 
 export function Home() {
   const { go, plan } = useApp();
   const left = Math.max(0, FREE_PER_WEEK - usesThisWeek());
+  const tp = usePlan();
+  const nd = nextDay(tp);
   return (
     <div className="wrap">
       <div className="top">
@@ -23,6 +26,33 @@ export function Home() {
           </button>
         )}
       </div>
+
+      {nd ? (
+        <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
+          <div>
+            <div className="small muted">
+              {nd.today ? 'Dziś w planie' : `Następny trening: ${new Date(nd.day.date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })}`}
+            </div>
+            <h3 style={{ marginTop: 4 }}>
+              Tydzień {nd.day.week}, dzień {nd.day.day}
+            </h3>
+            <p className="small" style={{ marginTop: 4 }}>
+              {nd.day.items.map((i) => `${i.ex === 'cardio' ? 'Cardio' : EXERCISES[i.ex].name} ${itemText(i)}`).join('  ·  ')}
+            </p>
+          </div>
+          <Icon.plan />
+        </button>
+      ) : (
+        <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
+          <div>
+            <h3>Plan treningowy na 4 tygodnie</h3>
+            <p className="small muted" style={{ marginTop: 4 }}>
+              Ciężary, serie i docelowa prędkość sztangi, liczone z Twoich nagrań.
+            </p>
+          </div>
+          <Icon.plan />
+        </button>
+      )}
 
       <div className="ex-grid">
         {EXERCISE_LIST.map((e) => (

@@ -8,7 +8,7 @@ Jeden plan płatny: **Pion Pro, 29,99 zł miesięcznie, 7 dni za darmo**. Ta sam
 | iOS | App Store, przez RevenueCat | `src/billing/billing.ts` (`native`) |
 | Android | Google Play Billing, przez RevenueCat | jw. |
 
-Plan darmowy: przysiad i pompka, 3 analizy na tydzień, szkielet, kąty i wzorzec, 5 ostatnich analiz w historii. Pro: wszystkie 5 ćwiczeń, bez limitu, prędkość, moc, tor ruchu, spadek prędkości, raport PDF, pełna historia.
+Plan darmowy: przysiad i pompka, 3 analizy na tydzień, szkielet, kąty i wzorzec, wideo z liniami, 1. tydzień planu, Strava, 5 ostatnich analiz w historii. Pro: wszystkie 6 ćwiczeń, bez limitu, prędkość, moc, tor ruchu, strefy prędkości, spadek prędkości, szacowane maksimum, pełny plan na 4 tygodnie, raport PDF, pełna historia.
 
 ## 1. Przed startem
 
@@ -32,6 +32,21 @@ Plan darmowy: przysiad i pompka, 3 analizy na tydzień, szkielet, kąty i wzorze
 4. Build aplikacji z `VITE_API_URL=https://pion-api.<konto>.workers.dev` i wdrożenie `dist/` na dowolny hosting statyczny (Cloudflare Pages, Netlify). Wymagany HTTPS (kamera).
 
 API nie ma bazy danych: źródłem prawdy jest Stripe, aplikacja trzyma podpisany token z identyfikatorem klienta. Testy: `tests/worker.test.ts`.
+
+## 2a. Strava (opcjonalnie)
+
+1. https://www.strava.com/settings/api → nowa aplikacja. **Authorization Callback Domain**: domena workera (np. `pion-api.<konto>.workers.dev`, bez `https://`).
+2. Worker:
+   ```bash
+   npx wrangler secret put STRAVA_CLIENT_SECRET
+   # w wrangler.toml: STRAVA_CLIENT_ID, APP_SCHEME (app.pion.technika, jak w Info.plist i AndroidManifest)
+   npx wrangler deploy
+   ```
+3. Zakresy: `activity:read_all` (import cardio) i `activity:write` (wysyłanie treningu). Tokeny Stravy są szyfrowane AES-GCM w workerze i trzymane po stronie aplikacji; worker nie ma bazy.
+4. **Limit**: nowa aplikacja w Stravie obsługuje tylko 1 sportowca (Ciebie). Przed startem złóż wniosek o zwiększenie limitu (formularz w ustawieniach API Stravy), z opisem, zrzutami ekranu i linkiem do polityki prywatności. Do czasu akceptacji panel Stravy w aplikacji zadziała tylko na koncie autora.
+5. Wytyczne marki Stravy: przycisk „Connect with Strava” i „Powered by Strava” przy danych z importu (do dopięcia przed wnioskiem).
+
+Panel Stravy pokazuje się, gdy aplikacja ma `VITE_API_URL`; bez `STRAVA_CLIENT_ID` w workerze połączenie zwróci błąd.
 
 ## 3. iPhone (App Store)
 

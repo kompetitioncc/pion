@@ -1,5 +1,5 @@
 # Cloudflare Worker for web subscriptions (Stripe). Deploy: npx wrangler deploy -c server/wrangler.toml
-# Secrets (never in this file): npx wrangler secret put STRIPE_SECRET_KEY / LICENSE_SECRET / RESEND_API_KEY
+# Secrets (never in this file): npx wrangler secret put STRIPE_SECRET_KEY / LICENSE_SECRET / RESEND_API_KEY / STRAVA_CLIENT_SECRET
 name = "pion-api"
 main = "worker.ts"
 compatibility_date = "2026-11-01"
@@ -9,3 +9,6 @@ STRIPE_PRICE_ID = "price_REPLACE_ME"
 APP_ORIGINS = "https://app.pion.example,http://localhost:5173"
 MAIL_FROM = "Pion <no-reply@pion.example>"
 TRIAL_DAYS = "7"
+# Strava API app (strava.com/settings/api); its Authorization Callback Domain is this worker's domain
+STRAVA_CLIENT_ID = ""
+APP_SCHEME = "app.pion.technika"

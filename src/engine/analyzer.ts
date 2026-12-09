@@ -15,6 +15,14 @@ const NEAR = 0.02;
 const STILL = 0.12;
 const STATUS_VALUE: Record<Status, number> = { good: 1, warn: 0.6, bad: 0.15 };
 const RANK: Record<Status, number> = { good: 0, warn: 1, bad: 2 };
+/** Weighted rep score from its rule results; informational rules don't count. */
+export function scoreOf(ex: ExerciseDef, rules: RuleResult[]): number {
+  const def = (id: string) => ex.rules.find((r) => r.id === id);
+  const scored = rules.filter((r) => !def(r.id)?.info);
+  const wsum = scored.reduce((s, r) => s + (def(r.id)?.weight ?? 0), 0);
+  return wsum ? Math.round((100 * scored.reduce((s, r) => s + (def(r.id)?.weight ?? 0) * STATUS_VALUE[r.status], 0)) / wsum) : 0;
+}
+
 export const worse = (a: Status | undefined, b: Status): Status => (!a || RANK[b] > RANK[a] ? b : a);
 
 /** Worst status per body segment, from graded rules. */
@@ -141,7 +149,9 @@ export class Analyzer {
         this.lowP = p;
         this.lowSince = i;
       }
-      if (p > ENTER) {
+      // a rep needs a rest position before it: in a lift that starts from the bottom (deadlift, press)
+      // walking up to the bar from a standing start is not a rep
+      if (p > ENTER && this.lowP < EXIT) {
         this.state = 'in';
         this.repStart = this.scanBack(i, this.lowP);
         this.maxP = p;
@@ -227,11 +237,7 @@ export class Analyzer {
     const eccDur = this.ex.firstHalf === 'ecc' ? first : second;
     const conDur = this.ex.firstHalf === 'ecc' ? second : first;
     const rules = this.grade(start, end, a, b, eccDur, conDur, false);
-    const scored = rules.filter((r) => !this.rule(r.id)?.info);
-    const wsum = scored.reduce((s, r) => s + (this.rule(r.id)?.weight ?? 0), 0);
-    const score = wsum
-      ? Math.round((100 * scored.reduce((s, r) => s + (this.rule(r.id)?.weight ?? 0) * STATUS_VALUE[r.status], 0)) / wsum)
-      : 0;
+    const score = scoreOf(this.ex, rules);
     return {
       n: this.reps.length + 1,
       start, turn, end,
@@ -243,10 +249,6 @@ export class Analyzer {
       rules,
       romCm: null, mcv: null, peakV: null, powerW: null,
     };
-  }
-
-  private rule(id: string): RuleDef | undefined {
-    return this.ex.rules.find((r) => r.id === id);
   }
 
   private applicable(): RuleDef[] {
@@ -285,6 +287,7 @@ export class Analyzer {
         if (!vals.length) continue;
         if (r.agg === 'max') v = Math.max(...vals);
         else if (r.agg === 'min') v = Math.min(...vals);
+        else if (r.agg === 'median') v = [...vals].sort((x, y) => x - y)[Math.floor(vals.length / 2)];
         else v = vals.reduce((m, x) => (Math.abs(x) > Math.abs(m) ? x : m), 0);
       }
       if (v === null) continue;
@@ -345,9 +348,44 @@ export class Analyzer {
   }
 }
 
+/**
+ * Can the model follow this body? On a usable clip the thigh and shin keep their length and the
+ * hip, knee and ankle are seen with confidence. When plates, a rack or the frame edge hide them,
+ * the model guesses and the segments stretch and shrink from frame to frame.
+ */
+export function trackingQuality(frames: FrameRec[], ctx: Ctx): { vis: number; spread: number } {
+  const s = ctx.side;
+  const th: number[] = [], sh: number[] = [], vis: number[] = [];
+  for (const f of frames) {
+    const p = f.pose;
+    if (!p) continue;
+    const H = p[23 + s], K = p[25 + s], A = p[27 + s];
+    th.push(dist(H, K));
+    sh.push(dist(K, A));
+    vis.push(Math.min(H.v, K.v, A.v));
+  }
+  if (vis.length < 10) return { vis: 0, spread: Infinity };
+  const q = (x: number[], k: number) => [...x].sort((a, b) => a - b)[Math.floor(k * (x.length - 1))];
+  const spread = (x: number[]) => (q(x, 0.9) - q(x, 0.1)) / (median(x) || 1);
+  return { vis: median(vis), spread: Math.max(spread(th), spread(sh)) };
+}
+
+export const MIN_VIS = 0.55;
+export const MAX_SPREAD = 0.7;
+
 function summarize(
   ex: ExerciseDef, ctx: Ctx, frames: FrameRec[], reps: Rep[], partials: number, profile: Profile, width: number, height: number,
 ): Analysis {
+  const quality = trackingQuality(frames, ctx);
+  let unreliable: string | undefined;
+  if (frames.some((f) => f.pose) && (quality.vis < MIN_VIS || quality.spread > (ctx.view === 'side' ? MAX_SPREAD : MAX_SPREAD * 1.3))) {
+    unreliable =
+      'Model nie widzi wyraźnie bioder, kolan i kostek na tym nagraniu, więc nie liczymy powtórzeń ani oceny, żeby nie pokazać przypadkowych liczb. ' +
+      'Najczęstsze przyczyny: talerz lub sprzęt zasłania nogi, głowa albo stopy poza kadrem, słabe światło. ' +
+      `Jak ustawić kamerę: ${ex.camera}`;
+    reps = [];
+    partials = 0;
+  }
   const ts = frames.map((f) => f.t);
   const duration = ts.length ? ts[ts.length - 1] - ts[0] : 0;
   const fps = ts.length > 1 ? (ts.length - 1) / (duration || 1) : 0;
@@ -392,6 +430,18 @@ function summarize(
   if (v.length >= 3) {
     const best = Math.max(v[0], v[1]);
     velocityLoss = best > 0 ? Math.max(0, (best - v[v.length - 1]) / best) : null;
+  }
+
+  // Rules marked `persist` measure small landmarks (heels) where 2D tracking throws the odd wild frame:
+  // a fault seen in a single rep out of three or more is treated as tracking noise, not as technique.
+  if (reps.length >= 3) {
+    for (const def of ex.rules.filter((d) => d.persist)) {
+      const hits = reps.filter((r) => r.rules.some((x) => x.id === def.id && x.status !== 'good'));
+      if (hits.length !== 1) continue;
+      const r = hits[0];
+      r.rules = r.rules.map((x) => (x.id === def.id ? { ...x, status: 'good' as Status, note: def.note('good', x.value) } : x));
+      r.score = scoreOf(ex, r.rules);
+    }
   }
 
   const findings: Finding[] = [];
@@ -450,8 +500,9 @@ function summarize(
     cmPerPx,
     velocityLoss,
     profile,
-    warnings,
-    unsupported,
+    warnings: unreliable ? [] : warnings,
+    unsupported: unreliable ? [] : unsupported,
+    ...(unreliable ? { unreliable } : {}),
   };
 }
 

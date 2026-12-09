@@ -1,6 +1,8 @@
-// Sessions live only on this device (IndexedDB). The video itself is never stored:
-// we keep the skeleton (19 landmarks per frame, ≤15 fps) and one still per rep.
+// Sessions live only on this device (IndexedDB): the skeleton (19 landmarks per frame,
+// ≤15 fps), one still per rep and, unless switched off, the original video so the report
+// can draw its lines on the real recording later. Nothing here is ever uploaded.
 import type { Analysis, FrameRec, Lm, Pose } from '../engine/types';
+import { freshVelocity, setsOf } from '../engine/vbt';
 
 const KEEP = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 
@@ -84,10 +86,13 @@ let dbp: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   if (!dbp) {
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('pion', 1);
-      r.onupgradeneeded = () => {
-        const s = r.result.createObjectStore('sessions', { keyPath: 'id' });
-        s.createIndex('createdAt', 'createdAt');
+      const r = indexedDB.open('pion', 2);
+      r.onupgradeneeded = (e) => {
+        if (e.oldVersion < 1) {
+          const s = r.result.createObjectStore('sessions', { keyPath: 'id' });
+          s.createIndex('createdAt', 'createdAt');
+        }
+        if (e.oldVersion < 2) r.result.createObjectStore('videos', { keyPath: 'id' });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -96,10 +101,10 @@ function db(): Promise<IDBDatabase> {
   return dbp;
 }
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store = 'sessions'): Promise<T> {
   const d = await db();
   return new Promise((res, rej) => {
-    const r = fn(d.transaction('sessions', mode).objectStore('sessions'));
+    const r = fn(d.transaction(store, mode).objectStore(store));
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
@@ -129,6 +134,12 @@ export interface SessionMeta {
   thumb?: string;
   loadKg: number;
   velocityLoss: number | null;
+  /** Best velocity of the first reps (m/s), for the load–velocity profile. */
+  fresh: number | null;
+  /** Reps in each set of the recording. */
+  sets: number[];
+  /** Seconds from the first rep's start to the last rep's end. */
+  workS: number;
 }
 
 export async function listSessions(): Promise<SessionMeta[]> {
@@ -145,9 +156,51 @@ export async function listSessions(): Promise<SessionMeta[]> {
       thumb: r.thumbs[0],
       loadKg: r.analysis.profile.loadKg,
       velocityLoss: r.analysis.velocityLoss,
+      fresh: freshVelocity(r.analysis.reps),
+      sets: setsOf(r.analysis.reps).map((x) => x.length),
+      workS: r.analysis.reps.length ? r.analysis.reps[r.analysis.reps.length - 1].tEnd - r.analysis.reps[0].tStart : 0,
     }))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export const deleteSession = (id: string) => tx('readwrite', (st) => st.delete(id));
-export const clearSessions = () => tx('readwrite', (st) => st.clear());
+export async function deleteSession(id: string) {
+  await tx('readwrite', (st) => st.delete(id));
+  await tx('readwrite', (st) => st.delete(id), 'videos');
+}
+export async function clearSessions() {
+  await tx('readwrite', (st) => st.clear());
+  await tx('readwrite', (st) => st.clear(), 'videos');
+}
+
+interface StoredVideo {
+  id: string;
+  createdAt: number;
+  blob: Blob;
+}
+
+/** Videos kept on the device; the oldest go first past this many. */
+export const KEEP_VIDEOS = 30;
+
+export async function saveVideo(id: string, blob: Blob) {
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    /* best effort */
+  }
+  await tx('readwrite', (st) => st.put({ id, createdAt: Date.now(), blob } satisfies StoredVideo), 'videos');
+  const keys = await tx<IDBValidKey[]>('readonly', (st) => st.getAllKeys(), 'videos');
+  if (keys.length > KEEP_VIDEOS) {
+    const all = await tx<StoredVideo[]>('readonly', (st) => st.getAll(), 'videos');
+    all.sort((a, b) => a.createdAt - b.createdAt);
+    for (const old of all.slice(0, all.length - KEEP_VIDEOS)) await tx('readwrite', (st) => st.delete(old.id), 'videos');
+  }
+}
+
+export async function getVideo(id: string): Promise<Blob | null> {
+  const row = await tx<StoredVideo | undefined>('readonly', (st) => st.get(id), 'videos');
+  return row?.blob ?? null;
+}
+
+export async function hasVideos(): Promise<string[]> {
+  return (await tx<IDBValidKey[]>('readonly', (st) => st.getAllKeys(), 'videos')).map(String);
+}

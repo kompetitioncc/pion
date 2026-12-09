@@ -3,12 +3,14 @@ import { createBilling, FREE, type Plan } from './billing/billing';
 import { EXERCISES } from './engine/exercises';
 import type { ExerciseId, Profile } from './engine/types';
 import { ensureSample } from './demo';
+import { listenNativeReturn, takeStravaReturn } from './integrations/strava';
 import { FREE_PER_WEEK, usesThisWeek } from './store/prefs';
 import { Icon, Mark } from './ui/icons';
 import { Account, Paywall } from './ui/screens/Account';
 import { History } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
 import { Live } from './ui/screens/Live';
+import { Plan as PlanScreen } from './ui/screens/Plan';
 import { Process } from './ui/screens/Process';
 import { Report } from './ui/screens/Report';
 import { Setup } from './ui/screens/Setup';
@@ -20,10 +22,12 @@ export type Route =
   | { name: 'live'; ex: ExerciseId; profile: Profile }
   | { name: 'report'; id: string }
   | { name: 'history' }
+  | { name: 'plan' }
   | { name: 'account' };
 
 export interface Pending {
   url: string;
+  file: Blob;
   ex: ExerciseId;
   profile: Profile;
   name: string;
@@ -49,8 +53,8 @@ const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 
 // top-level tabs are reflected in the URL hash as plain names
-const TAB_HASH: Record<string, Route['name']> = { start: 'home', historia: 'history', konto: 'account' };
-const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', history: 'historia', account: 'konto' };
+const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', historia: 'history', konto: 'account' };
+const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', history: 'historia', account: 'konto' };
 
 function initialRoute(): Route {
   const h = location.hash.replace('#', '');
@@ -71,6 +75,21 @@ export function App() {
     billing.status().then(setPlan).catch(() => setPlan(FREE));
     ensureSample().catch(() => {});
   }, [billing]);
+
+  // back from Strava's consent page: "#strava=<sealed>" (web) or the app's URL scheme (native)
+  useEffect(() => {
+    const m = takeStravaReturn(location.hash);
+    if (m) {
+      history.replaceState(null, '', location.pathname + '#konto');
+      setRoute({ name: 'account' });
+      toast(m);
+    }
+    listenNativeReturn((msg) => {
+      setRoute({ name: 'account' });
+      toast(msg);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const on = () => {
@@ -108,9 +127,10 @@ export function App() {
     paywall: (reason) => setWhy(reason ?? ''),
   };
 
-  const tab = route.name === 'history' ? 'history' : route.name === 'account' ? 'account' : 'home';
+  const tab = route.name === 'history' || route.name === 'account' || route.name === 'plan' ? route.name : 'home';
   const tabs: [Route['name'], string, () => JSX.Element][] = [
     ['home', 'Trening', Icon.train],
+    ['plan', 'Plan', Icon.plan],
     ['history', 'Historia', Icon.history],
     ['account', 'Konto', Icon.account],
   ];
@@ -135,6 +155,7 @@ export function App() {
           {route.name === 'process' && <Process />}
           {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
           {route.name === 'report' && <Report id={route.id} />}
+          {route.name === 'plan' && <PlanScreen />}
           {route.name === 'history' && <History />}
           {route.name === 'account' && <Account />}
         </main>

@@ -67,3 +67,68 @@ describe('api', () => {
     expect(await r.json()).toEqual({ ok: true });
   });
 });
+
+describe('strava', () => {
+  const senv: Env = { ...env, STRAVA_CLIENT_ID: '123', STRAVA_CLIENT_SECRET: 'shh', APP_SCHEME: 'app.pion.technika' };
+  const tokens = { access: 'acc', refresh: 'ref', exp: Math.floor(Date.now() / 1000) + 3600, athlete: 7 };
+
+  it('seals tokens so only the worker can read them', async () => {
+    const { seal, unseal } = await import('../server/worker');
+    const s = await seal(tokens, senv.LICENSE_SECRET);
+    expect(s).not.toContain('acc');
+    expect((await unseal(s, senv.LICENSE_SECRET))?.refresh).toBe('ref');
+    expect(await unseal(s, 'other')).toBeNull();
+  });
+
+  it('runs OAuth with a signed state and returns a sealed blob to the app', async () => {
+    const go = await worker.fetch(new Request('https://api.x/api/strava/connect?returnUrl=https://app.pion.example/%23konto'), senv);
+    expect(go.status).toBe(302);
+    const auth = new URL(go.headers.get('location')!);
+    expect(auth.host).toBe('www.strava.com');
+    expect(auth.searchParams.get('scope')).toContain('activity:write');
+    const state = auth.searchParams.get('state')!;
+    // a foreign return target is refused
+    const bad = await worker.fetch(new Request('https://api.x/api/strava/connect?returnUrl=https://evil.example/'), senv);
+    expect(bad.status).toBe(400);
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ access_token: 'a1', refresh_token: 'r1', expires_at: 9e9, athlete: { id: 7 } })));
+    const cb = await worker.fetch(
+      new Request(`https://api.x/api/strava/callback?state=${encodeURIComponent(state)}&code=c&scope=read,activity:write,activity:read_all`),
+      senv,
+    );
+    const back = cb.headers.get('location')!;
+    expect(back.startsWith('https://app.pion.example/#strava=')).toBe(true);
+    const tampered = await worker.fetch(new Request(`https://api.x/api/strava/callback?state=${encodeURIComponent(state + 'x')}&code=c&scope=activity:write,activity:read`), senv);
+    expect(tampered.status).toBe(400);
+  });
+
+  it('imports cardio only and uploads a strength session', async () => {
+    const { seal } = await import('../server/worker');
+    const blob = await seal(tokens, senv.LICENSE_SECRET);
+    const sent: { url: string; body: string }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      sent.push({ url, body: String(init.body ?? '') });
+      if (url.includes('athlete/activities'))
+        return new Response(JSON.stringify([
+          { id: 1, name: 'Bieg', sport_type: 'Run', start_date: '2026-12-08T07:00:00Z', moving_time: 1800, distance: 5000, average_heartrate: 150 },
+          { id: 2, name: 'Pion', sport_type: 'WeightTraining', start_date: '2026-12-08T17:00:00Z', moving_time: 600, distance: 0 },
+        ]));
+      return new Response(JSON.stringify({ id: 99 }));
+    });
+    const auth = { authorization: `Bearer ${blob}` };
+    const r = (await (await worker.fetch(new Request('https://api.x/api/strava/activities?after=1', { headers: auth }), senv)).json()) as { activities: { id: string }[] };
+    expect(r.activities.map((a) => a.id)).toEqual(['1']);
+    const up = await worker.fetch(
+      new Request('https://api.x/api/strava/upload', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ name: 'Przysiad 5 × 100 kg', startLocal: '2026-12-09T18:00:00', elapsedS: 900, description: 'x' }),
+      }),
+      senv,
+    );
+    expect(((await up.json()) as { id: string }).id).toBe('99');
+    const form = new URLSearchParams(sent[sent.length - 1].body);
+    expect(form.get('sport_type')).toBe('WeightTraining');
+    const missing = await worker.fetch(new Request('https://api.x/api/strava/upload', { method: 'POST', headers: auth, body: '{}' }), senv);
+    expect(missing.status).toBe(400);
+  });
+});

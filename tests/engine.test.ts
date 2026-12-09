@@ -45,6 +45,14 @@ describe('squat', () => {
     expect(r.findings[0].worst).toBe('bad');
   });
 
+  it('treats a heel spike in a single rep as tracking noise', () => {
+    const clean = squatAt();
+    const lifted = squatAt({ heel: 40 });
+    const r = run('squat', sequence(4, 30, 1.4, 1, 0.6, (p, rep) => (rep === 2 ? lifted(p) : clean(p))));
+    expect(r.reps).toHaveLength(4);
+    expect(r.findings.find((f) => f.id === 'heels')?.worst).toBe('good');
+  });
+
   it('survives landmark noise without double counting', () => {
     const rng = seeded(11);
     const r = run('squat', sequence(6, 30, 1.2, 0.9, 0.5, squatAt({}, rng)));
@@ -121,6 +129,36 @@ describe('romanian deadlift', () => {
   });
 });
 
+describe('deadlift', () => {
+  // q = 0: bar on the floor, q = 1: standing tall
+  const dlAt = (hipsFirst = false) => (q: number) => {
+    if (!hipsFirst) return sidePose({ ...base, th: [mix(14, 2, q), mix(-64, -2, q), mix(70, 2, q), 180, 180] });
+    // legs straighten first while the back stays flat, then the back comes up
+    const k = Math.min(1, q / 0.45);
+    const back = q < 0.45 ? mix(70, 80, k) : mix(80, 2, (q - 0.45) / 0.55);
+    return sidePose({ ...base, th: [mix(14, 2, k), mix(-64, -2, k), back, 180, 180] });
+  };
+  const withWalkUp = (frames: { t: number; pose: Pose }[], at: (q: number) => Pose) => {
+    const pre: { t: number; pose: Pose }[] = [];
+    for (let i = 0; i < 30; i++) pre.push({ t: i / 30, pose: at(1) });
+    for (let i = 0; i < 30; i++) pre.push({ t: 1 + i / 30, pose: at(1 - i / 29) });
+    return [...pre, ...frames.map((f) => ({ t: f.t + 2, pose: f.pose }))];
+  };
+  it('counts pulls from the floor, not the walk up to the bar', () => {
+    const r = run('deadlift', withWalkUp(sequence(3, 30, 1.0, 1.4, 1.0, dlAt()), dlAt()));
+    expect(r.reps).toHaveLength(3);
+    expect(r.reps[0].con).toBeGreaterThan(0.6);
+    expect(r.reps[0].con).toBeLessThan(1.4);
+    expect(r.findings.find((f) => f.id === 'hips')?.worst).toBe('good');
+    expect(r.reps.every((x) => x.mcv !== null && x.mcv > 0)).toBe(true);
+  });
+  it('flags hips rising before the chest', () => {
+    const r = run('deadlift', withWalkUp(sequence(3, 30, 1.0, 1.4, 1.0, dlAt(true)), dlAt(true)));
+    expect(r.reps).toHaveLength(3);
+    expect(r.findings.find((f) => f.id === 'hips')?.worst).not.toBe('good');
+  });
+});
+
 describe('live state', () => {
   it('exposes a ghost and phase while moving', () => {
     const a = new Analyzer('squat', { profile });
@@ -134,5 +172,40 @@ describe('live state', () => {
     }
     expect(sawGhost && sawDown && sawUp).toBe(true);
     expect(a.finish().reps).toHaveLength(1);
+  });
+});
+
+describe('frame skipping', () => {
+  it('fills skipped frames by interpolating between detections', async () => {
+    const { fillSkipped } = await import('../src/pose/processVideo');
+    const P = (x: number) => Array.from({ length: 33 }, () => ({ x, y: 2 * x, v: 0.9, z: 0 }));
+    const raw = [
+      { t: 0, pose: P(0) },
+      { t: 1, pose: null, skipped: true },
+      { t: 2, pose: null, skipped: true },
+      { t: 3, pose: P(30) },
+    ];
+    fillSkipped(raw);
+    expect(raw[1].pose![5].x).toBeCloseTo(10);
+    expect(raw[2].pose![5].y).toBeCloseTo(40);
+  });
+});
+
+describe('tracking quality', () => {
+  it('refuses to score a clip where the legs jump around (hidden behind plates)', () => {
+    const rng = seeded(3);
+    const frames = sequence(3, 30, 1, 1, 0.5, (p) => {
+      const pose = squatAt()(p);
+      // occluded legs: knee and ankle wander and the model is unsure of them
+      for (const i of [25, 26, 27, 28]) pose[i] = { x: pose[i].x + (rng() - 0.5) * 300, y: pose[i].y + (rng() - 0.5) * 300, v: 0.3, z: 0 };
+      return pose;
+    });
+    const r = run('squat', frames);
+    expect(r.unreliable).toMatch(/nie widzi/);
+    expect(r.reps).toHaveLength(0);
+    expect(r.score).toBeNull();
+  });
+  it('accepts a clean clip', () => {
+    expect(run('squat', sequence(3, 30, 1.6, 1, 0.8, squatAt())).unreliable).toBeUndefined();
   });
 });

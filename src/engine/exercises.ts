@@ -5,7 +5,7 @@ import { angle, clamp, dist, incline, j, jm, js, lerp, mid, polar, sideOfLine } 
 import type { Ctx, ExerciseId, Half, Pose, Pt, Seg, Status, View } from './types';
 
 export type Window = 'all' | 'first' | 'second' | 'turn' | 'edges';
-export type Agg = 'max' | 'min' | 'absmax';
+export type Agg = 'max' | 'min' | 'absmax' | 'median';
 
 export interface RuleDef {
   id: string;
@@ -17,6 +17,8 @@ export interface RuleDef {
   live?: boolean;
   /** Informational: never lowers the score. */
   info?: boolean;
+  /** Needs the fault in at least two reps (of 3+) before it counts: guards small, jittery landmarks. */
+  persist?: boolean;
   window: Window;
   agg: Agg;
   /** Per-frame value. `ref` is the pose at the start of the rep. */
@@ -211,15 +213,26 @@ const squat: ExerciseDef = {
       segs: ['foot'],
       weight: 0.9,
       live: true,
-      window: 'all',
-      agg: 'max',
-      // heel rise relative to shin length: foot length is unreliable at low resolution
+      // judged at the bottom, where the ankle bends most, by the median: a real lift holds there,
+      // while one blurred frame during a fast descent (or feet hidden behind gear) does not
+      window: 'turn',
+      agg: 'median',
+      persist: true,
+      // heel rise relative to the toes, in shin lengths, confirmed by the ankle. A real heel lift tips the foot over the toes;
+      // when the model's whole foot drifts up (knees far forward, plates in the way) heel and toes move together.
       measure: (p, c, ref) => {
+        if (js(p, 'heel', c).v < 0.5 || js(p, 'foot', c).v < 0.5) return null;
         const shinLen = dist(js(ref, 'knee', c), js(ref, 'ankle', c)) || 1;
-        return Math.max(0, js(ref, 'heel', c).y - js(p, 'heel', c).y) / shinLen;
+        const heel = js(ref, 'heel', c).y - js(p, 'heel', c).y;
+        const toe = js(ref, 'foot', c).y - js(p, 'foot', c).y;
+        // the ankle sits above the heel and rises with it (~3/4 of the heel's rise) when the foot really
+        // pivots on the toes; a heel point that jumps alone is landmark noise at the bottom of a deep squat
+        const ankle = (js(ref, 'ankle', c).y - js(p, 'ankle', c).y) / 0.75;
+        return Math.max(0, Math.min(heel, ankle) - Math.max(0, toe)) / shinLen;
       },
-      grade: lo(0.05, 0.1),
-      shown: (v) => (v <= 0.05 ? 'pięty na ziemi' : `pięta w górę o ${pct(v)} goleni`),
+      // 8% of the shin is ~3 cm: below that a phone clip can't tell a lift from landmark jitter
+      grade: lo(0.08, 0.14),
+      shown: (v) => (v <= 0.08 ? 'pięty na ziemi' : `pięta w górę o ${pct(v)} goleni`),
       note: (s) =>
         s === 'good'
           ? 'Ciężar na całej stopie, pięty zostają na ziemi.'
@@ -396,6 +409,133 @@ const rdl: ExerciseDef = {
       const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
       const el = js(p, 'elbow', c), w = js(p, 'wrist', c), e = js(p, 'ear', c);
       const th = key([[0, 2, -2, 2], [1, 12, -14, 80]], prog);
+      const legs = chain(a, [dist(a, k), dist(k, h), dist(h, s)], th, c.facing);
+      const sh = legs[3];
+      const head = polar(sh, th[2] + 4, dist(s, e), c.facing);
+      const arm = chain(sh, [dist(s, el), dist(el, w)], [180, 180], c.facing);
+      return [legs, [sh, head], arm, [a, js(p, 'foot', c)]];
+    },
+  },
+};
+
+/** Height of the hands (the bar) above the ankle, in leg lengths: about 0.25 with the bar on the floor, 0.9 at lockout. */
+const barHeight = (p: Pose, c: Ctx) => (c.legLen > 0 ? (js(p, 'ankle', c).y - js(p, 'wrist', c).y) / c.legLen : null);
+
+const deadlift: ExerciseDef = {
+  id: 'deadlift',
+  name: 'Martwy ciąg',
+  short: 'Klasyczny, sztanga z podłogi',
+  free: false,
+  views: ['side', 'oblique'],
+  camera: 'Kamera z boku, lekko z przodu (ok. 30–45°), żeby talerz nie zasłaniał nóg i rąk. Telefon na wysokości kolan, 3–4 m od sztangi, cała sylwetka z głową w kadrze.',
+  signalName: 'Wysokość sztangi',
+  signal: barHeight,
+  start: 0.25,
+  turn: 0.88,
+  qualify: 0.55,
+  firstHalf: 'con',
+  load: (p, c) => js(p, 'wrist', c),
+  loadName: 'sztanga (dłonie)',
+  bodyShare: 0.4,
+  usesLoad: true,
+  labels: (p, c) => [
+    { at: near(p, c, 'hip'), text: deg(hipA(p, c)) },
+    { at: near(p, c, 'knee'), text: deg(knee(p, c)) },
+  ],
+  rules: [
+    {
+      id: 'path',
+      name: 'Sztanga nad śródstopiem',
+      views: ['side'],
+      segs: ['forearm', 'upperarm'],
+      weight: 1,
+      live: true,
+      window: 'all',
+      agg: 'max',
+      measure: (p, c) => Math.abs(js(p, 'wrist', c).x - midfoot(p, c).x) / c.legLen,
+      grade: lo(0.13, 0.22),
+      shown: (v) => `${pct(v)} dł. nogi od śródstopia`,
+      note: (s) =>
+        s === 'good'
+          ? 'Sztanga jedzie pionowo, blisko nóg, nad środkiem stopy.'
+          : 'Sztanga odjeżdża od nóg. Przed ruchem „złam” gryf w dłoniach, ściągnij łopatki i prowadź sztangę po goleniach i udach.',
+    },
+    {
+      id: 'hips',
+      name: 'Biodra i klatka razem',
+      views: ['side', 'oblique'],
+      segs: ['thigh', 'trunk'],
+      weight: 0.9,
+      window: 'first',
+      agg: 'max',
+      // from the floor to the knees the back angle should hold or rise; hips shooting up tip it towards horizontal
+      measure: (p, c, ref) => {
+        const bh = barHeight(p, c);
+        if (bh === null || bh > 0.55) return null;
+        return trunk(p, c) - trunk(ref, c);
+      },
+      grade: lo(5, 10),
+      shown: (v) => `plecy pochylone o ${deg(Math.max(0, v))}`,
+      note: (s) =>
+        s === 'good'
+          ? 'Biodra i klatka idą w górę razem, plecy trzymają kąt do kolan.'
+          : 'Biodra uciekają w górę szybciej niż klatka i ciąg przechodzi na plecy. Przed oderwaniem napnij najszersze i „pchaj podłogę” nogami.',
+    },
+    {
+      id: 'lockout',
+      name: 'Pełny wyprost',
+      views: ['side', 'oblique'],
+      segs: ['trunk', 'thigh'],
+      weight: 0.7,
+      window: 'turn',
+      agg: 'max',
+      measure: hipA,
+      grade: hi(166, 156),
+      shown: (v) => `biodro ${deg(v)}`,
+      note: (s) =>
+        s === 'good'
+          ? 'Pełny wyprost bioder i kolan na górze.'
+          : 'Na górze brakuje wyprostu bioder. Dokończ ruch pośladkami, aż staniesz prosto.',
+    },
+    {
+      id: 'lean',
+      name: 'Bez odchylania na górze',
+      views: ['side'],
+      segs: ['trunk'],
+      weight: 0.6,
+      window: 'turn',
+      agg: 'min',
+      measure: trunk,
+      grade: (v) => (v >= -7 ? 'good' : v >= -15 ? 'warn' : 'bad'),
+      shown: (v) => `tułów ${deg(-Math.min(0, v))} za pionem`,
+      note: (s) =>
+        s === 'good'
+          ? 'Na górze stoisz prosto, bez przeprostu w lędźwiach.'
+          : 'Odchylasz się za pion na górze. Zatrzymaj ruch w pozycji stojącej, napinając pośladki i brzuch.',
+    },
+    {
+      id: 'neck',
+      name: 'Głowa w linii',
+      views: ['side'],
+      segs: ['head'],
+      weight: 0.4,
+      live: true,
+      window: 'all',
+      agg: 'max',
+      measure: (p, c) => Math.max(0, trunk(p, c) - incline(js(p, 'shoulder', c), js(p, 'ear', c), c.facing)),
+      grade: lo(30, 45),
+      shown: (v) => `odchylenie ${deg(v)}`,
+      note: (s) =>
+        s === 'good' ? 'Szyja w przedłużeniu tułowia.' : 'Głowa mocno zadarta. Wzrok w podłogę kilka metrów przed sobą.',
+    },
+    eccTempo(0.9, 0.5, 'opuszczanie'),
+  ],
+  ghost: {
+    views: ['side', 'oblique'],
+    build: (p, c, prog) => {
+      const a = js(p, 'ankle', c), k = js(p, 'knee', c), h = js(p, 'hip', c), s = js(p, 'shoulder', c);
+      const el = js(p, 'elbow', c), w = js(p, 'wrist', c), e = js(p, 'ear', c);
+      const th = key([[0, 14, -64, 58], [0.45, 4, -38, 46], [1, 2, -2, 2]], prog);
       const legs = chain(a, [dist(a, k), dist(k, h), dist(h, s)], th, c.facing);
       const sh = legs[3];
       const head = polar(sh, th[2] + 4, dist(s, e), c.facing);
@@ -747,5 +887,5 @@ const lunge: ExerciseDef = {
   ],
 };
 
-export const EXERCISES: Record<ExerciseId, ExerciseDef> = { squat, rdl, pushup, ohp, lunge };
-export const EXERCISE_LIST: ExerciseDef[] = [squat, rdl, pushup, ohp, lunge];
+export const EXERCISES: Record<ExerciseId, ExerciseDef> = { squat, deadlift, rdl, pushup, ohp, lunge };
+export const EXERCISE_LIST: ExerciseDef[] = [squat, deadlift, rdl, pushup, ohp, lunge];

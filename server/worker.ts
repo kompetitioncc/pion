@@ -10,6 +10,15 @@
 //   GET  /api/entitlement             (Bearer licence) → {active, trial, renews, willRenew}
 //   POST /api/portal {returnUrl}      (Bearer licence) Stripe customer portal → {url}
 //   POST /api/restore {email, returnUrl}  e-mails a restore link if that address has a subscription
+//
+// Strava (optional, needs STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET). The worker keeps no tokens:
+// after OAuth it hands the app a sealed blob (AES-GCM) holding the Strava tokens, and the app
+// sends that blob back with each call. Refreshed tokens come back as a new blob.
+//   GET  /api/strava/connect?returnUrl=…   → redirect to Strava's consent page
+//   GET  /api/strava/callback              ← Strava; → redirect to returnUrl#strava=<sealed> (or #strava-error=…)
+//   GET  /api/strava/activities?after=…    (Bearer sealed) cardio activities since `after` (unix s) → {activities, token?}
+//   POST /api/strava/upload {…}            (Bearer sealed) creates a manual WeightTraining activity → {id, token?}
+//   POST /api/strava/disconnect            (Bearer sealed) revokes access at Strava
 
 export interface Env {
   STRIPE_SECRET_KEY: string;
@@ -20,6 +29,10 @@ export interface Env {
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   TRIAL_DAYS?: string;
+  STRAVA_CLIENT_ID?: string;
+  STRAVA_CLIENT_SECRET?: string;
+  /** Custom URL scheme of the native apps, allowed as a Strava return target (e.g. app.pion.technika). */
+  APP_SCHEME?: string;
 }
 
 const enc = new TextEncoder();
@@ -123,9 +136,198 @@ async function entitlement(env: Env, customer: string) {
   };
 }
 
+// ---------- Strava ----------
+
+/** Signed, short-lived value (the OAuth state). */
+async function signData(data: unknown, secret: string): Promise<string> {
+  const body = b64u(enc.encode(JSON.stringify(data)));
+  const sig = await crypto.subtle.sign('HMAC', await key('state:' + secret), enc.encode(body));
+  return `${body}.${b64u(sig)}`;
+}
+async function verifyData<T>(token: string, secret: string): Promise<T | null> {
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  try {
+    if (!(await crypto.subtle.verify('HMAC', await key('state:' + secret), unb64u(sig), enc.encode(body)))) return null;
+    return JSON.parse(new TextDecoder().decode(unb64u(body))) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function sealKey(secret: string) {
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('strava-seal:' + secret));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export interface StravaTokens {
+  access: string;
+  refresh: string;
+  exp: number; // unix seconds
+  athlete: number;
+}
+
+export async function seal(t: StravaTokens, secret: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealKey(secret), enc.encode(JSON.stringify(t)));
+  return `${b64u(iv)}.${b64u(ct)}`;
+}
+
+export async function unseal(s: string, secret: string): Promise<StravaTokens | null> {
+  const [iv, ct] = s.split('.');
+  if (!iv || !ct) return null;
+  try {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) }, await sealKey(secret), unb64u(ct));
+    return JSON.parse(new TextDecoder().decode(pt)) as StravaTokens;
+  } catch {
+    return null;
+  }
+}
+
+/** Web origins from APP_ORIGINS, or the native app's own URL scheme. */
+function stravaReturn(env: Env, url: unknown): string {
+  if (typeof url === 'string' && env.APP_SCHEME && url.startsWith(`${env.APP_SCHEME}://`)) return url.split('#')[0];
+  return safeReturn(env, url);
+}
+
+function needStrava(env: Env) {
+  if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET) throw new HttpError(503, 'Strava nie jest skonfigurowana.');
+}
+
+async function stravaToken(env: Env, form: Record<string, string>): Promise<StravaTokens> {
+  const res = await fetch('https://www.strava.com/oauth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID!, client_secret: env.STRAVA_CLIENT_SECRET!, ...form }).toString(),
+  });
+  const j = (await res.json()) as { access_token?: string; refresh_token?: string; expires_at?: number; athlete?: { id: number } };
+  if (!res.ok || !j.access_token || !j.refresh_token) throw new HttpError(401, 'Strava odrzuciła autoryzację.');
+  return { access: j.access_token, refresh: j.refresh_token, exp: j.expires_at ?? 0, athlete: j.athlete?.id ?? 0 };
+}
+
+/** Tokens from the request, refreshed when they expire within a minute. `fresh` is set when they changed. */
+async function stravaAuth(env: Env, req: Request): Promise<{ t: StravaTokens; fresh?: string }> {
+  needStrava(env);
+  const blob = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const t = await unseal(blob, env.LICENSE_SECRET);
+  if (!t) throw new HttpError(401, 'Połącz ponownie ze Stravą.');
+  if (t.exp - 60 > Date.now() / 1000) return { t };
+  const n = await stravaToken(env, { grant_type: 'refresh_token', refresh_token: t.refresh });
+  n.athlete = n.athlete || t.athlete;
+  return { t: n, fresh: await seal(n, env.LICENSE_SECRET) };
+}
+
+async function strava<T>(t: StravaTokens, method: 'GET' | 'POST', path: string, form?: Record<string, string>): Promise<T> {
+  const res = await fetch(`https://www.strava.com/api/v3/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${t.access}`, ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
+    body: form ? new URLSearchParams(form).toString() : undefined,
+  });
+  if (res.status === 401) throw new HttpError(401, 'Połącz ponownie ze Stravą.');
+  if (res.status === 429) throw new HttpError(429, 'Strava ogranicza liczbę zapytań. Spróbuj za kilka minut.');
+  if (!res.ok) throw new HttpError(502, 'Strava nie odpowiada poprawnie.');
+  return (await res.json()) as T;
+}
+
+/** Sport types imported as cardio. Strength sessions (including Pion's own uploads) stay out. */
+export const CARDIO_TYPES = new Set([
+  'Run', 'TrailRun', 'VirtualRun', 'Ride', 'GravelRide', 'MountainBikeRide', 'EBikeRide', 'VirtualRide', 'Walk', 'Hike',
+  'Swim', 'Rowing', 'VirtualRow', 'Elliptical', 'StairStepper', 'NordicSki', 'InlineSkate', 'Kayaking',
+]);
+
+interface StravaActivity {
+  id: number;
+  name: string;
+  sport_type: string;
+  start_date: string;
+  moving_time: number;
+  distance: number;
+  kilojoules?: number;
+  average_heartrate?: number;
+}
+
+async function stravaRoute(req: Request, env: Env, url: URL, p: string): Promise<unknown | Response> {
+  if (req.method === 'GET' && p === '/api/strava/connect') {
+    needStrava(env);
+    const back = stravaReturn(env, url.searchParams.get('returnUrl'));
+    const state = await signData({ r: back, exp: Date.now() + 10 * 60e3 }, env.LICENSE_SECRET);
+    const auth = new URL(url.searchParams.get('mobile') ? 'https://www.strava.com/oauth/mobile/authorize' : 'https://www.strava.com/oauth/authorize');
+    auth.search = new URLSearchParams({
+      client_id: env.STRAVA_CLIENT_ID!,
+      redirect_uri: `${url.origin}/api/strava/callback`,
+      response_type: 'code',
+      approval_prompt: 'auto',
+      scope: 'read,activity:read_all,activity:write',
+      state,
+    }).toString();
+    return Response.redirect(auth.toString(), 302);
+  }
+  if (req.method === 'GET' && p === '/api/strava/callback') {
+    needStrava(env);
+    const st = await verifyData<{ r: string; exp: number }>(url.searchParams.get('state') ?? '', env.LICENSE_SECRET);
+    if (!st || st.exp < Date.now()) throw new HttpError(400, 'Link wygasł. Połącz ze Stravą jeszcze raz.');
+    const back = stravaReturn(env, st.r);
+    const scope = url.searchParams.get('scope') ?? '';
+    const code = url.searchParams.get('code');
+    if (url.searchParams.get('error') || !code) return Response.redirect(`${back}#strava-error=denied`, 302);
+    if (!scope.includes('activity:write') || !scope.includes('activity:read'))
+      return Response.redirect(`${back}#strava-error=scope`, 302);
+    const t = await stravaToken(env, { grant_type: 'authorization_code', code });
+    return Response.redirect(`${back}#strava=${encodeURIComponent(await seal(t, env.LICENSE_SECRET))}`, 302);
+  }
+  if (req.method === 'GET' && p === '/api/strava/activities') {
+    const { t, fresh } = await stravaAuth(env, req);
+    const after = Math.max(0, Number(url.searchParams.get('after')) || Math.floor(Date.now() / 1000) - 60 * 864e2);
+    const list = await strava<StravaActivity[]>(t, 'GET', `athlete/activities?after=${after}&per_page=100`);
+    const activities = list
+      .filter((a) => CARDIO_TYPES.has(a.sport_type))
+      .map((a) => ({
+        id: String(a.id),
+        type: a.sport_type,
+        name: a.name,
+        start: Date.parse(a.start_date),
+        movingS: a.moving_time,
+        distanceM: a.distance,
+        // on rides Strava reports work in kJ; at ~22% efficiency that is about the same number of kcal burned
+        kcal: a.kilojoules ? Math.round(a.kilojoules) : null,
+        avgHr: a.average_heartrate ?? null,
+      }));
+    return { activities, ...(fresh ? { token: fresh } : {}) };
+  }
+  if (req.method === 'POST' && p === '/api/strava/upload') {
+    const { t, fresh } = await stravaAuth(env, req);
+    const b = (await req.json().catch(() => ({}))) as { name?: string; description?: string; startLocal?: string; elapsedS?: number };
+    const name = String(b.name ?? '').slice(0, 120);
+    const startLocal = String(b.startLocal ?? '');
+    const elapsed = Math.round(Number(b.elapsedS));
+    if (!name || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(startLocal) || !(elapsed > 0 && elapsed < 6 * 3600))
+      throw new HttpError(400, 'Niepełne dane treningu.');
+    const a = await strava<{ id: number }>(t, 'POST', 'activities', {
+      name,
+      sport_type: 'WeightTraining',
+      type: 'WeightTraining',
+      start_date_local: startLocal,
+      elapsed_time: String(elapsed),
+      description: String(b.description ?? '').slice(0, 2000),
+    });
+    return { id: String(a.id), ...(fresh ? { token: fresh } : {}) };
+  }
+  if (req.method === 'POST' && p === '/api/strava/disconnect') {
+    const { t } = await stravaAuth(env, req);
+    await fetch('https://www.strava.com/oauth/deauthorize', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ access_token: t.access }).toString(),
+    });
+    return { ok: true };
+  }
+  throw new HttpError(404, 'not found');
+}
+
 async function route(req: Request, env: Env): Promise<unknown> {
   const url = new URL(req.url);
   const p = url.pathname;
+  if (p.startsWith('/api/strava/')) return stravaRoute(req, env, url, p);
   if (req.method === 'GET' && p === '/api/price') {
     const pr = await stripe<{ unit_amount: number; currency: string }>(env, 'GET', `prices/${env.STRIPE_PRICE_ID}`);
     const price = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: pr.currency.toUpperCase() }).format(pr.unit_amount / 100);
@@ -219,6 +421,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
       const out = await route(req, env);
+      if (out instanceof Response) return out;
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;

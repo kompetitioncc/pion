@@ -11,7 +11,7 @@ export type View = 'side' | 'front' | 'oblique';
 export type Side = 0 | 1; // 0 = left landmark set, 1 = right
 export type Status = 'good' | 'warn' | 'bad';
 export type Half = 'ecc' | 'con';
-export type ExerciseId = 'squat' | 'rdl' | 'pushup' | 'ohp' | 'lunge';
+export type ExerciseId = 'squat' | 'deadlift' | 'rdl' | 'pushup' | 'ohp' | 'lunge';
 
 export type Seg =
   | 'trunk' | 'thigh' | 'shin' | 'foot' | 'upperarm' | 'forearm' | 'head';
@@ -107,4 +107,6 @@ export interface Analysis {
   profile: Profile;
   warnings: string[];
   unsupported: string[];
+  /** Set when the model could not follow the body well enough to judge the set: what to change. */
+  unreliable?: string;
 }

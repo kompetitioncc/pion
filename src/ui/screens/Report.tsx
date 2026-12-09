@@ -3,10 +3,14 @@ import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import { median } from '../../engine/geometry';
 import type { Analysis, Rep, Status } from '../../engine/types';
-import { deleteSession, getSession, type Session } from '../../store/db';
+import { deleteSession, getSession, getVideo, type Session } from '../../store/db';
 import { Icon } from '../icons';
-import { ctxOf, drawOverlay, frameAt } from '../overlay';
-import { fmtDate, scoreClass } from './History';
+import { ctxOf, drawOverlayAt } from '../overlay';
+import { fmtDate, scoreClass, useSessions } from './History';
+import { freshVelocity, pctOf1RM, setAdvice, setsOf, zoneOf } from '../../engine/vbt';
+import { getGoal, maxima } from '../../store/training';
+import { sentId, uploadSession } from '../../integrations/strava';
+import { useStrava } from './StravaPanel';
 
 export const f1 = (v: number) => v.toFixed(1).replace('.', ',');
 export const f2 = (v: number) => v.toFixed(2).replace('.', ',');
@@ -39,7 +43,7 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-/** Video (when still in memory) or skeleton replay, with the overlay drawn on top. */
+/** The recording (kept on the device) with the lines drawn on it, or a skeleton replay when it was not kept. */
 function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep | null; onTime: (t: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -74,7 +78,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
           g.fillRect(0, floor, c.width, c.height - floor);
         }
       }
-      drawOverlay(g, a, frameAt(a, time), { ghost, labels });
+      drawOverlayAt(g, a, time, { ghost, labels });
     },
     [a, ghost, labels],
   );
@@ -82,7 +86,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
   useEffect(() => {
     const v = video.current;
     if (v) v.playbackRate = speed;
-  }, [speed]);
+  }, [speed, url]);
 
   const tRef = useRef(t);
   const playRef = useRef(playing);
@@ -102,6 +106,20 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rep]);
 
+  // the time of the frame actually on screen (requestVideoFrameCallback), so the lines never run ahead of the picture
+  const shownMedia = useRef<number | null>(null);
+  useEffect(() => {
+    const v = video.current;
+    if (!v || !('requestVideoFrameCallback' in v)) return;
+    let id = 0;
+    const cb = (_n: number, m: VideoFrameCallbackMetadata) => {
+      shownMedia.current = m.mediaTime;
+      id = v.requestVideoFrameCallback(cb);
+    };
+    id = v.requestVideoFrameCallback(cb);
+    return () => v.cancelVideoFrameCallback(id);
+  }, [url]);
+
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -110,7 +128,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
       const v = video.current;
       let time = tRef.current;
       if (v) {
-        time = v.currentTime;
+        time = !v.paused && shownMedia.current !== null ? shownMedia.current : v.currentTime;
         if (playRef.current && v.paused && !v.ended) v.play().catch(() => setPlaying(false));
         if (!playRef.current && !v.paused) v.pause();
         if (v.ended && playRef.current) setPlaying(false);
@@ -138,7 +156,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
         {url && <video ref={video} src={url} muted playsInline preload="auto" style={{ opacity: 0 }} />}
         <canvas ref={canvas} aria-label="Nagranie z nałożonym szkieletem" />
         <div className="hud">
-          <span className="badge">{url ? 'Twoje nagranie' : 'Odtworzenie ruchu (wideo nie jest zapisywane)'}</span>
+          <span className="badge">{url ? 'Twoje nagranie' : 'Odtworzenie ruchu (nagranie nie zostało zachowane)'}</span>
         </div>
       </div>
       <input
@@ -293,11 +311,34 @@ export function Report({ id }: { id: string }) {
   const [sel, setSel] = useState(0);
   const [picked, setPicked] = useState<Rep | null>(null);
   const [busy, setBusy] = useState(false);
+  const [url, setUrl] = useState<string | undefined>(videoFor[id]);
+  const [exporting, setExporting] = useState<number | null>(null);
+  const strava = useStrava();
+  const [sent, setSent] = useState<string | null>(() => sentId(id));
+  const [sending, setSending] = useState(false);
   useEffect(() => {
     getSession(id).then(setS).catch(() => setS(null));
-  }, [id]);
+    if (videoFor[id]) return;
+    let made: string | undefined;
+    getVideo(id)
+      .then((b) => {
+        if (b) setUrl((made = URL.createObjectURL(b)));
+      })
+      .catch(() => {});
+    return () => {
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [id, videoFor]);
   const onTime = useCallback(() => {}, []);
   const a = s?.analysis;
+  const all = useSessions();
+  const vbt = useMemo(() => {
+    if (!a) return null;
+    const v = freshVelocity(a.reps);
+    const sets = setsOf(a.reps);
+    const m = maxima((all ?? []).filter((r) => r.exercise === a.exercise))[a.exercise] ?? null;
+    return { v, zone: v !== null ? zoneOf(a.exercise, v) : null, pct: v !== null ? pctOf1RM(a.exercise, v) : null, sets, max: m };
+  }, [a, all]);
   const stats = useMemo(() => {
     if (!a) return null;
     const R = a.reps;
@@ -348,6 +389,35 @@ export function Report({ id }: { id: string }) {
     }
   };
 
+  const toStrava = async () => {
+    setSending(true);
+    try {
+      setSent(await uploadSession(s));
+      toast('Wysłano do Stravy');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const saveVideo = async () => {
+    if (!url || exporting !== null) return;
+    setExporting(0);
+    const ac = new AbortController();
+    try {
+      const [{ exportVideo }, { shareFile }] = await Promise.all([import('../../report/video'), import('../../report/share')]);
+      const blob = await (await fetch(url)).blob();
+      const out = await exportVideo(blob, a, { ghost: true, labels: true }, setExporting, ac.signal);
+      const day = new Date(s.createdAt).toISOString().slice(0, 10);
+      await shareFile(out, `pion-${a.exercise}-${day}.mp4`, `${ex.name}: analiza techniki`);
+    } catch (e) {
+      toast((e as Error).message || 'Nie udało się zapisać wideo');
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <div className="wrap">
       <button className="back" onClick={() => go({ name: 'history' })}>
@@ -360,11 +430,27 @@ export function Report({ id }: { id: string }) {
             {s.sample && <span className="tag">Przykład</span>}
           </h1>
           <p className="lede">
-            {fmtDate(s.createdAt)}, ujęcie {a.view === 'side' ? 'z boku' : a.view === 'front' ? 'z przodu' : 'pod kątem'}
+            {fmtDate(s.createdAt)}
+            {!a.unreliable && `, ujęcie ${a.view === 'side' ? 'z boku' : a.view === 'front' ? 'z przodu' : 'pod kątem'}`}
             {ex.usesLoad && a.profile.loadKg ? `, ${a.profile.loadKg} kg` : ''}
           </p>
         </div>
         <div className="row">
+          {url && !a.unreliable && typeof VideoEncoder !== 'undefined' && (
+            <button className="btn" onClick={saveVideo} disabled={exporting !== null}>
+              <Icon.video /> {exporting !== null ? `Zapisywanie wideo ${Math.round(exporting * 100)}%` : 'Wideo z liniami'}
+            </button>
+          )}
+          {strava && !s.sample &&
+            (sent ? (
+              <a className="btn strava" href={`https://www.strava.com/activities/${sent}`} target="_blank" rel="noreferrer">
+                Zobacz na Stravie
+              </a>
+            ) : (
+              <button className="btn" onClick={toStrava} disabled={sending}>
+                <Icon.share /> {sending ? 'Wysyłanie…' : 'Wyślij do Stravy'}
+              </button>
+            ))}
           <button className="btn" onClick={pdf} disabled={busy}>
             <Icon.file /> {busy ? 'Tworzenie PDF…' : 'Raport PDF'}
             {!pro && <Icon.lock />}
@@ -382,6 +468,18 @@ export function Report({ id }: { id: string }) {
           </button>
         </div>
       </div>
+      {a.unreliable && (
+        <div className="err" style={{ marginBottom: 16 }}>
+          <p>
+            <b>Tego nagrania nie da się rzetelnie ocenić.</b> {a.unreliable}
+          </p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn" onClick={() => go({ name: 'setup', ex: a.exercise })}>
+              Nagraj ponownie
+            </button>
+          </div>
+        </div>
+      )}
       {s.sample && (
         <p className="note info" style={{ marginBottom: 16 }}>
           To przykładowa analiza wygenerowana na manekinie, żeby pokazać raport. Twoje analizy pojawią się obok.
@@ -389,8 +487,9 @@ export function Report({ id }: { id: string }) {
       )}
 
       <div className="stage">
-        <Player a={a} url={videoFor[s.id]} rep={picked} onTime={onTime} />
+        <Player a={a} url={url} rep={picked} onTime={onTime} />
         <div className="side">
+          {!a.unreliable && (<>
           <div className="score">
             <span className={`big ${a.score === null ? '' : `c-${statusOf(a.score)}`}`} style={{ color: a.score === null ? 'var(--muted)' : `var(--${statusOf(a.score)})` }}>
               {a.score ?? '–'}
@@ -437,6 +536,7 @@ export function Report({ id }: { id: string }) {
               </button>
             )}
           </div>
+          </>)}
           {a.reps.length > 0 && (
             <div>
               <h3 style={{ marginBottom: 10 }}>Powtórzenia</h3>
@@ -539,6 +639,35 @@ export function Report({ id }: { id: string }) {
             <h2 style={{ marginBottom: 16 }}>Prędkość w kolejnych powtórzeniach</h2>
             {pro && stats.maxV > 0 ? (
               <>
+                {vbt && (
+                  <div className="vbt">
+                    {vbt.zone && (
+                      <div>
+                        <b>{vbt.zone.name}</b>
+                        <span>strefa prędkości: {vbt.zone.use}</span>
+                      </div>
+                    )}
+                    {vbt.pct !== null && a.profile.loadKg > 0 && (
+                      <div>
+                        <b>ok. {Math.round(vbt.pct / 5) * 5}%</b>
+                        <span>maksimum na dziś, z prędkości pierwszych powtórzeń</span>
+                      </div>
+                    )}
+                    {vbt.max && (
+                      <div>
+                        <b>{Math.round(vbt.max.kg)} kg</b>
+                        <span>szacowane maksimum ({vbt.max.method === 'profile' ? `${vbt.max.points} serie` : '1 seria'})</span>
+                      </div>
+                    )}
+                    {vbt.sets.length > 1 && (
+                      <div>
+                        <b>{vbt.sets.length} serie</b>
+                        <span>w nagraniu: {vbt.sets.map((x) => x.length).join(' + ')} powt.</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {a.velocityLoss !== null && <p className="note info" style={{ marginBottom: 12 }}>{setAdvice(a.velocityLoss, getGoal())}</p>}
                 <div className="vrows">
                   {a.reps.map((r) => (
                     <div className="vrow" key={r.n}>
@@ -625,7 +754,7 @@ export function Report({ id }: { id: string }) {
 
       {s.thumbs.length > 0 && (
         <section className="section">
-          <h2 style={{ marginBottom: 16 }}>Najniższy punkt każdego powtórzenia</h2>
+          <h2 style={{ marginBottom: 16 }}>{ex.firstHalf === 'con' ? 'Górny punkt' : 'Najniższy punkt'} każdego powtórzenia</h2>
           <div className="stills">
             {s.thumbs.map((src, i) => (
               <figure key={i}>

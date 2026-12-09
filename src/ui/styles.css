@@ -47,7 +47,7 @@ a{color:var(--plate)}
 .shell{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
 .main{padding-bottom:calc(var(--tab) + env(safe-area-inset-bottom,0px) + 24px)}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(16px,4vw,env(safe-area-inset-left,0px))}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .tab{height:var(--tab);display:grid;place-items:center;gap:2px;align-content:center;border:0;background:none;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
 .tab svg{width:24px;height:24px}
 .tab[aria-current=page]{color:var(--plate)}
@@ -221,3 +221,50 @@ tr:last-child td{border-bottom:0}
 .err{padding:16px;border-radius:12px;background:var(--bad-bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 12px;text-align:right;white-space:normal}.stack td::before{content:attr(data-l);color:var(--muted);text-align:left;flex:none}.stack td.l{min-width:0}table{font-size:13px}th,td{padding:8px 6px}.counter .n{font-size:76px}.stills figure,.stills img{width:150px}.stills img{height:200px}}
+.hud .badge.count{background:var(--plate);color:#fff;font-family:var(--display);font-size:18px}
+/* plan */
+.form{display:grid;gap:18px;align-content:start}
+.field{display:grid;gap:8px}
+.field .lab{font-weight:600;font-size:15px}
+.form .seg{flex-wrap:wrap}
+.chip.toggle{border:1px solid var(--line);cursor:pointer;padding:7px 12px;font-size:14px;background:var(--bg)}
+.chip.toggle.on{background:var(--plate);border-color:var(--plate);color:var(--on-plate)}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--plate)}
+.weeks{margin:8px 0 16px;flex-wrap:wrap}
+.weeks svg{width:14px;height:14px;margin-left:6px;vertical-align:-2px}
+.days{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.day{display:grid;gap:12px;align-content:start}
+.day.today{box-shadow:inset 0 0 0 2px var(--plate)}
+.day-h{display:flex;justify-content:space-between;align-items:baseline}
+.day-h .small{text-transform:capitalize}
+.lifts{display:grid;gap:10px}
+.lift{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:start;padding-top:10px;border-top:1px solid var(--line)}
+.lift:first-child{border-top:0;padding-top:0}
+.lift-t{display:grid;gap:2px}
+.lift-t>span{font-size:15px}
+.lift-t .fine{font-size:13px;margin:0}
+.tick{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700;margin-top:2px}
+.tick.on{background:var(--good);border-color:var(--good);color:#fff}
+.small-btn{min-height:38px;padding:0 12px;font-size:14px;gap:6px}
+.small-btn svg{width:16px;height:16px}
+.item.static{grid-template-columns:minmax(0,1fr) auto;cursor:default}
+.item.static:hover{border-color:var(--line)}
+.kg{font-family:var(--display);font-size:24px}
+/* training log */
+.log{display:grid;gap:12px}
+.log-day{display:grid;gap:6px}
+.log-day h3{font-size:18px;text-transform:capitalize}
+.log-sum{font-size:14px;color:var(--muted)}
+.cardio-ic{width:64px;height:64px;border-radius:8px;background:var(--plate-soft);color:var(--plate);display:grid;place-items:center;font-family:var(--display);font-weight:600}
+.today-card{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:24px}
+.vbt{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:14px}
+.vbt>div{background:var(--panel);border-radius:12px;padding:12px 14px;display:grid;gap:2px}
+.vbt b{font-family:var(--display);font-size:24px;font-weight:600}
+.vbt span{font-size:14px;color:var(--muted)}
+.strava{color:#fc4c02}
+.item-like{width:100%;text-align:left;border:1px solid transparent;cursor:pointer;color:inherit;font:inherit}
+.item-like:hover{border-color:var(--ink)}
+.item-like>svg{width:28px;height:28px;color:var(--plate)}
+.strava-btn{background:#fc4c02;border-color:#fc4c02;color:#fff}
+.strava-btn:hover{background:#e34402;border-color:#e34402}

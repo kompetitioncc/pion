@@ -36,7 +36,7 @@ export function Setup({ ex }: { ex: ExerciseId }) {
   const pick = (f: File | undefined) => {
     if (!f || !valid) return;
     if (!gate()) return;
-    setPending({ url: URL.createObjectURL(f), ex, profile: profile(), name: f.name });
+    setPending({ url: URL.createObjectURL(f), file: f, ex, profile: profile(), name: f.name });
     go({ name: 'process' });
   };
 

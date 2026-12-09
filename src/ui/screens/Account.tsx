@@ -2,18 +2,23 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../App';
 import { PRICE_FALLBACK } from '../../billing/billing';
 import { clearSessions } from '../../store/db';
-import { clearPrefs, FREE_PER_WEEK, getProfile, getVoice, setProfile, setVoice, usesThisWeek } from '../../store/prefs';
+import { clearPrefs, FREE_PER_WEEK, getKeepVideo, getProfile, getVoice, setKeepVideo, setProfile, setVoice, usesThisWeek } from '../../store/prefs';
+import { clearTraining } from '../../store/training';
 import { Mark } from '../icons';
+import { StravaPanel } from './StravaPanel';
 
 const LEGAL = { terms: 'https://pion.app/regulamin', privacy: 'https://pion.app/prywatnosc' };
 
 const ROWS: [string, string, string][] = [
   ['Przysiad i pompka', 'tak', 'tak'],
-  ['Martwy ciąg rumuński, wyciskanie nad głowę, wykrok', 'nie', 'tak'],
+  ['Martwy ciąg, martwy ciąg rumuński, wyciskanie nad głowę, wykrok', 'nie', 'tak'],
   ['Analizy', `${FREE_PER_WEEK} na tydzień`, 'bez limitu'],
-  ['Szkielet, kąty i wzorzec ruchu', 'tak', 'tak'],
+  ['Szkielet, kąty i wzorzec ruchu na Twoim wideo', 'tak', 'tak'],
+  ['Wideo z liniami do udostępnienia', 'tak', 'tak'],
   ['Prędkość (m/s), moc (W), tor ruchu w cm', 'nie', 'tak'],
-  ['Spadek prędkości jako miara zmęczenia', 'nie', 'tak'],
+  ['Strefy prędkości, spadek prędkości, szacowane maksimum', 'nie', 'tak'],
+  ['Plan treningowy', '1. tydzień', '4 tygodnie'],
+  ['Strava: wysyłanie treningów, import cardio', 'tak', 'tak'],
   ['Raport PDF', 'nie', 'tak'],
   ['Historia', '5 ostatnich', 'pełna'],
 ];
@@ -145,6 +150,7 @@ export function Account() {
   const [h, setH] = useState(String(p0.heightCm));
   const [m, setM] = useState(String(p0.massKg));
   const [voice, setV] = useState(getVoice());
+  const [keep, setK] = useState(getKeepVideo());
   const [confirm, setConfirm] = useState(false);
   const save = () => {
     const hv = Number(h.replace(',', '.')), mv = Number(m.replace(',', '.'));
@@ -231,12 +237,25 @@ export function Account() {
                 }}
               />
             </label>
+            <label className="switch" htmlFor="a-k">
+              <span>Zachowuj nagrania na urządzeniu (linie na wideo w raporcie, eksport filmu)</span>
+              <input
+                id="a-k"
+                type="checkbox"
+                checked={keep}
+                onChange={(e) => {
+                  setK(e.target.checked);
+                  setKeepVideo(e.target.checked);
+                }}
+              />
+            </label>
           </div>
         </div>
+        <StravaPanel />
         <div className="panel" style={{ display: 'grid', gap: 14 }}>
           <h2>Prywatność</h2>
           <p>
-            Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu ani komputera i nie są zapisywane. W historii zostaje tylko szkielet ruchu (punkty stawów), wyniki i po jednym kadrze z każdego powtórzenia.
+            Model sylwetki działa na Twoim urządzeniu. Nagrania nie opuszczają telefonu ani komputera: zostają tylko w pamięci aplikacji (30 ostatnich, możesz to wyłączyć), razem ze szkieletem ruchu, wynikami i kadrami powtórzeń. Do Stravy trafia tylko to, co sam wyślesz: nazwa ćwiczenia, serie, ciężar i wynik, bez wideo.
           </p>
           <p className="muted small">Nie mamy kont użytkowników ani analityki. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.</p>
           {!confirm ? (
@@ -254,6 +273,7 @@ export function Account() {
                   onClick={async () => {
                     await clearSessions();
                     clearPrefs();
+                    clearTraining();
                     try {
                       localStorage.setItem('pion.sample', '1');
                     } catch {

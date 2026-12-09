@@ -1,37 +1,35 @@
-// Offline analysis of a recorded set: step through the video frame by frame,
-// detect the pose on each, then run the analyzer with a view fixed from the whole clip.
-import { Analyzer, estimateCtx } from '../engine/analyzer';
+// Offline analysis of a recorded set: read the frames in order (see frames.ts), detect the
+// pose on each, then run the analyzer again with a view fixed from the whole clip.
+// While reading, a provisional analyzer counts reps so the preview can draw coloured lines
+// and the count on the real video.
+import { Analyzer, estimateCtx, type LiveState } from '../engine/analyzer';
 import { EXERCISES } from '../engine/exercises';
 import type { Analysis, ExerciseId, Pose, Profile } from '../engine/types';
 import { drawOverlay } from '../ui/overlay';
 import { loadDetector } from './detector';
+import { readFrames, seek, type SourceKind } from './frames';
 
 export interface Progress {
   stage: 'model' | 'frames' | 'thumbs';
   done: number;
   total: number;
-  pose?: Pose | null;
+  live?: LiveState | null;
+  t?: number;
+  vw?: number; // width of the original video, the live state's coordinate space
 }
 
-function once(el: HTMLVideoElement, ev: string, ms = 4000) {
+function once(el: HTMLVideoElement, ev: string, ms: number) {
   return new Promise<void>((res, rej) => {
-    const t = setTimeout(() => {
-      el.removeEventListener(ev, ok);
-      rej(new Error('Przekroczony czas oczekiwania na klatkę wideo.'));
-    }, ms);
-    const ok = () => {
-      clearTimeout(t);
-      res();
-    };
-    el.addEventListener(ev, ok, { once: true });
+    const t = setTimeout(() => rej(new Error('Nie udało się otworzyć nagrania.')), ms);
+    el.addEventListener(
+      ev,
+      () => {
+        clearTimeout(t);
+        res();
+      },
+      { once: true },
+    );
   });
-}
-
-async function seek(v: HTMLVideoElement, t: number) {
-  if (Math.abs(v.currentTime - t) < 1e-4) return;
-  const p = once(v, 'seeked');
-  v.currentTime = t;
-  await p;
 }
 
 export async function openVideo(url: string): Promise<HTMLVideoElement> {
@@ -52,45 +50,134 @@ export async function openVideo(url: string): Promise<HTMLVideoElement> {
   return v;
 }
 
+/** Mean grey-level change (0–255) under which a frame counts as "nothing moved". */
+const MOTION = 2.2;
+/** At most this many frames in a row are skipped, so even a slow movement is sampled several times a second. */
+const MAX_SKIP = 3;
+
+/** Skipped frames get landmarks interpolated between the detections on either side. */
+export function fillSkipped(raw: { t: number; pose: Pose | null; skipped?: boolean }[]) {
+  for (let i = 0; i < raw.length; i++) {
+    if (!raw[i].skipped) continue;
+    let a = i - 1;
+    while (a >= 0 && raw[a].skipped) a--;
+    let b = i;
+    while (b < raw.length && raw[b].skipped) b++;
+    const A = a >= 0 ? raw[a].pose : null;
+    const B = b < raw.length ? raw[b].pose : null;
+    for (let k = i; k < b; k++) {
+      const P = A ?? B;
+      if (!P) continue;
+      const u = A && B ? (raw[k].t - raw[a].t) / (raw[b].t - raw[a].t) : 0;
+      raw[k].pose =
+        A && B
+          ? A.map((l, n) => ({ x: l.x + (B[n].x - l.x) * u, y: l.y + (B[n].y - l.y) * u, v: Math.min(l.v, B[n].v), z: l.z }))
+          : P;
+      raw[k].skipped = false;
+    }
+    i = b - 1;
+  }
+}
+
+/** Samples per second for a clip of this length: every frame of a normal set, fewer for long clips. */
+export function fpsFor(duration: number) {
+  return duration > 90 ? 15 : duration > 45 ? 24 : 30;
+}
+
 export async function processVideo(
+  blob: Blob,
   url: string,
   exercise: ExerciseId,
   profile: Profile,
-  onProgress: (p: Progress, v: HTMLVideoElement) => void,
+  onProgress: (p: Progress, frame: HTMLCanvasElement) => void,
   signal: AbortSignal,
-): Promise<{ analysis: Analysis; thumbs: string[] }> {
+): Promise<{ analysis: Analysis; thumbs: string[]; source: SourceKind }> {
   const v = await openVideo(url);
-  const det = await loadDetector('full', (got, total) => onProgress({ stage: 'model', done: got, total }, v));
+  const small = document.createElement('canvas');
+  const det = await loadDetector('full', (got, total) => onProgress({ stage: 'model', done: got, total }, small));
   const dur = v.duration;
   if (!Number.isFinite(dur) || dur <= 0) throw new Error('Nie udało się odczytać długości nagrania.');
   if (dur > 180) throw new Error('Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.');
-  const fps = dur > 90 ? 15 : 30;
-  const n = Math.max(1, Math.floor(dur * fps));
+  const fps = fpsFor(dur);
+  const total = Math.max(1, Math.floor(dur * fps));
   const w = v.videoWidth, h = v.videoHeight;
-  // the model works at 256 px internally: feeding it a small frame saves the upload of a 4K one
+  // the model works at 256 px internally: a 640 px frame is plenty and cheap to upload
   const k = Math.min(1, 640 / Math.max(w, h));
-  const small = document.createElement('canvas');
   small.width = Math.round(w * k);
   small.height = Math.round(h * k);
-  const sg = small.getContext('2d', { willReadFrequently: false })!;
-  const raw: { t: number; pose: Pose | null }[] = [];
-  const timing = { seek: 0, detect: 0 };
-  for (let i = 0; i < n; i++) {
-    if (signal.aborted) throw new DOMException('Przerwano', 'AbortError');
-    const t = i / fps;
-    const a0 = performance.now();
-    await seek(v, t);
-    const a1 = performance.now();
-    sg.drawImage(v, 0, 0, small.width, small.height);
-    const pose = det.detect(small, t * 1000, w, h);
-    timing.seek += a1 - a0;
-    timing.detect += performance.now() - a1;
-    raw.push({ t, pose });
-    onProgress({ stage: 'frames', done: i + 1, total: n, pose }, v);
-  }
-  console.info(`frames ${n}, seek ${Math.round(timing.seek)} ms, detect ${Math.round(timing.detect)} ms, ${det.delegate}`);
+
   const ex = EXERCISES[exercise];
+  const raw: { t: number; pose: Pose | null; skipped?: boolean }[] = [];
+  let live: Analyzer | null = null;
+  let detectMs = 0;
+  let skippedN = 0;
+  // developer knobs for benchmarking: ?frames=webcodecs|playback|seek&skip=0
+  const q = new URLSearchParams(location.search);
+  const only = q.get('frames') as SourceKind | null;
+  const skipOn = q.get('skip') !== '0';
+  // motion gate: a tiny grey copy of each frame; while it barely differs from the last frame the model saw
+  // (the rest between reps), skip up to MAX_SKIP frames and fill them in afterwards
+  const probe = document.createElement('canvas');
+  probe.width = 24;
+  probe.height = Math.max(8, Math.round((24 * small.height) / small.width));
+  const pg = probe.getContext('2d', { willReadFrequently: true })!;
+  let seen: Uint8ClampedArray | null = null;
+  let run = 0;
+  let lastPose: Pose | null = null;
+  const moved = (): number => {
+    pg.drawImage(small, 0, 0, probe.width, probe.height);
+    const d = pg.getImageData(0, 0, probe.width, probe.height).data;
+    if (!seen) return Infinity;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += Math.abs(d[i] + d[i + 1] + d[i + 2] - seen[i] - seen[i + 1] - seen[i + 2]);
+    return sum / (3 * (d.length / 4));
+  };
+  const a0 = performance.now();
+  const source = await readFrames(
+    {
+      blob,
+      video: v,
+      fps,
+      canvas: small,
+      signal,
+      onFrame: (t) => {
+        const m = skipOn ? moved() : Infinity;
+        let pose: Pose | null;
+        if (m < MOTION && run < MAX_SKIP && lastPose) {
+          run++;
+          skippedN++;
+          pose = lastPose;
+          raw.push({ t, pose: null, skipped: true });
+        } else {
+          const d0 = performance.now();
+          pose = det.detect(small, t * 1000, w, h);
+          detectMs += performance.now() - d0;
+          raw.push({ t, pose });
+          run = 0;
+          lastPose = pose;
+          if (skipOn) seen = pg.getImageData(0, 0, probe.width, probe.height).data.slice();
+        }
+        // provisional count for the preview, from the first second of poses
+        let state: LiveState | null = null;
+        if (!live) {
+          const seen = raw.map((r) => r.pose).filter((p): p is Pose => !!p);
+          if (seen.length >= 20) {
+            live = new Analyzer(exercise, { ...estimateCtx(seen, ex), profile });
+            for (const r of raw) state = live.push(r.t, r.pose ?? lastPose, w, h);
+          }
+        } else state = live.push(t, pose, w, h);
+        onProgress({ stage: 'frames', done: Math.min(raw.length, total), total, live: state, t, vw: w }, small);
+      },
+    },
+    only ?? undefined,
+  );
+  console.info(
+    `frames ${raw.length} via ${source}, skipped ${skippedN}, total ${Math.round(performance.now() - a0)} ms, detect ${Math.round(detectMs)} ms, ${det.delegate}`,
+  );
+  fillSkipped(raw);
+
   const ctx = estimateCtx(raw.map((r) => r.pose).filter((p): p is Pose => !!p), ex);
+  if (q.has('debug')) (window as unknown as { __pion: unknown }).__pion = { raw, ctx, w, h };
   const an = new Analyzer(exercise, { ...ctx, profile });
   for (const r of raw) an.push(r.t, r.pose, w, h);
   const analysis = an.finish();
@@ -103,15 +190,15 @@ export async function processVideo(
   c.height = Math.round(h * scale);
   const g = c.getContext('2d')!;
   const reps = analysis.reps.slice(0, 20);
-  for (let k = 0; k < reps.length; k++) {
-    const rep = reps[k];
+  for (let i = 0; i < reps.length; i++) {
+    const rep = reps[i];
     await seek(v, rep.tTurn);
     g.drawImage(v, 0, 0, c.width, c.height);
     drawOverlay(g, analysis, rep.turn, { scale, ghost: true, labels: true });
     thumbs.push(c.toDataURL('image/jpeg', 0.72));
-    onProgress({ stage: 'thumbs', done: k + 1, total: reps.length }, v);
+    onProgress({ stage: 'thumbs', done: i + 1, total: reps.length }, small);
   }
   v.removeAttribute('src');
   v.load();
-  return { analysis, thumbs };
+  return { analysis, thumbs, source };
 }

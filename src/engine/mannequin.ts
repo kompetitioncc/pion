@@ -16,14 +16,17 @@ const lm = (p: Pt, v = 0.95, z = 0): Lm => ({ x: p.x, y: p.y, v, z });
 
 export function sidePose(b: SideBody, rng?: () => number): Pose {
   const f = b.facing ?? 1;
-  const knee = polar(b.ankle, b.th[0], b.shin, f);
+  // a heel lift pivots the foot on the toes: the ankle (and everything above it) rises ~3/4 as much
+  const lift = b.heelLift ?? 0;
+  const ankle = { x: b.ankle.x, y: b.ankle.y - lift * 0.75 };
+  const knee = polar(ankle, b.th[0], b.shin, f);
   const hip = polar(knee, b.th[1], b.thigh, f);
   const sh = polar(hip, b.th[2], b.trunk, f);
   const ear = polar(sh, b.th[2] + 6, b.neck, f);
   const nose = { x: ear.x + 18 * f, y: ear.y + 6 };
   const el = polar(sh, b.th[3], b.upper, f);
   const wr = polar(el, b.th[4], b.fore, f);
-  const heel = { x: b.ankle.x - 22 * f, y: b.ankle.y + 22 - (b.heelLift ?? 0) };
+  const heel = { x: b.ankle.x - 22 * f, y: b.ankle.y + 22 - lift };
   const foot = { x: b.ankle.x + 110 * f, y: b.ankle.y + 26 };
   const n = () => (rng ? (rng() - 0.5) * 4 : 0);
   const pose: Lm[] = Array.from({ length: 33 }, () => lm(sh));
@@ -38,7 +41,7 @@ export function sidePose(b: SideBody, rng?: () => number): Pose {
   set(15, wr);
   set(23, hip);
   set(25, knee);
-  set(27, b.ankle);
+  set(27, ankle);
   set(29, heel);
   set(31, foot);
   return pose;
