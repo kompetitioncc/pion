@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { polar } from '../engine/geometry';
 import type { ExerciseId, Pt } from '../engine/types';
+import { tt } from '../i18n';
 
 type Ang = [number, number, number, number, number]; // shin, thigh, trunk, upper arm, forearm
 interface Fig {
@@ -29,17 +30,17 @@ interface Fig {
 const L = { shin: 0.25, thigh: 0.25, trunk: 0.3, neck: 0.06, upper: 0.17, fore: 0.15, head: 0.055 };
 
 const FIGS: Record<ExerciseId, Fig> = {
-  squat: { start: [0, 0, 4, 176, 176], turn: [36, -98, 42, 88, 90], arc: { at: 'knee', text: 'udo w poziomie' } },
-  frontsquat: { start: [0, 0, 2, 80, -60], turn: [40, -98, 24, 82, -58], arc: { at: 'knee', text: 'udo w poziomie, łokcie wysoko' }, weight: 'disc' },
-  deadlift: { start: [14, -64, 58, 180, 180], turn: [2, -2, 2, 180, 180], arc: { at: 'hip', text: 'wyprost' }, weight: 'disc' },
-  rdl: { start: [2, -2, 2, 174, 174], turn: [10, -32, 72, 207, 207], arc: { at: 'hip', text: 'zawias' }, weight: 'disc' },
+  squat: { start: [0, 0, 4, 176, 176], turn: [36, -98, 42, 88, 90], arc: { at: 'knee', text: tt('udo w poziomie') } },
+  frontsquat: { start: [0, 0, 2, 80, -60], turn: [40, -98, 24, 82, -58], arc: { at: 'knee', text: tt('udo w poziomie, łokcie wysoko') }, weight: 'disc' },
+  deadlift: { start: [14, -64, 58, 180, 180], turn: [2, -2, 2, 180, 180], arc: { at: 'hip', text: tt('wyprost') }, weight: 'disc' },
+  rdl: { start: [2, -2, 2, 174, 174], turn: [10, -32, 72, 207, 207], arc: { at: 'hip', text: tt('zawias') }, weight: 'disc' },
   hipthrust: {
     start: [-10, -115.5, -68.3, 0, 0],
     turn: [0, -90, -90, 0, 0],
     handsTo: 'hip',
     bench: 'shoulders',
     plumb: 0,
-    arc: { at: 'hip', text: 'barki, biodra i kolana w linii' },
+    arc: { at: 'hip', text: tt('barki, biodra i kolana w linii') },
     weight: 'disc',
   },
   lunge: {
@@ -53,13 +54,13 @@ const FIGS: Record<ExerciseId, Fig> = {
     turn: [14, -86, 18, 182, 182],
     rearFoot: { x: -0.42, y: -0.2 },
     bench: 'foot',
-    arc: { at: 'knee', text: 'udo w poziomie' },
+    arc: { at: 'knee', text: tt('udo w poziomie') },
   },
-  bench: { start: [-5, 95, 90, 0, 0], turn: [-5, 95, 90, -150, -5], bench: 'trunk', plumb: 0.53, arc: { at: 'elbow', text: 'sztanga do klatki' }, weight: 'disc' },
+  bench: { start: [-5, 95, 90, 0, 0], turn: [-5, 95, 90, -150, -5], bench: 'trunk', plumb: 0.53, arc: { at: 'elbow', text: tt('sztanga do klatki') }, weight: 'disc' },
   pushup: { start: [66, 66, 66, -178, 180], turn: [81, 81, 81, -80, 180], arc: { at: 'elbow', text: '≤ 90°' } },
-  ohp: { start: [0, 0, 0, 140, 0], turn: [0, 0, 0, 10, 2], arc: { at: 'elbow', text: 'pełny wyprost' }, weight: 'bell', front: true },
-  row: { start: [10, -30, 70, 208, 208], turn: [10, -30, 70, -80, 175], arc: { at: 'elbow', text: 'sztanga do brzucha' }, weight: 'disc' },
-  pullup: { start: [-15, 0, 0, 4, 2], turn: [-25, 5, 4, 120, -40], hang: true, arc: { at: 'elbow', text: 'broda nad drążkiem' } },
+  ohp: { start: [0, 0, 0, 140, 0], turn: [0, 0, 0, 10, 2], arc: { at: 'elbow', text: tt('pełny wyprost') }, weight: 'bell', front: true },
+  row: { start: [10, -30, 70, 208, 208], turn: [10, -30, 70, -80, 175], arc: { at: 'elbow', text: tt('sztanga do brzucha') }, weight: 'disc' },
+  pullup: { start: [-15, 0, 0, 4, 2], turn: [-25, 5, 4, 120, -40], hang: true, arc: { at: 'elbow', text: tt('broda nad drążkiem') } },
 };
 
 /** Middle joint of a two-segment limb from a to b; `low` picks the solution further down the image. */
@@ -231,7 +232,7 @@ export function Figure({ id, animate = false }: { id: ExerciseId; animate?: bool
   const px = f.plumb ?? (f.front || f.hang ? 0 : 0.05);
   const B = f.front ? FrontBody : Body;
   return (
-    <svg viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label="Rysunek ćwiczenia" style={{ width: '100%', height: '100%' }}>
+    <svg viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={tt('Rysunek ćwiczenia')} style={{ width: '100%', height: '100%' }}>
       {f.hang ? (
         <line x1={-0.3} x2={0.3} y1={0} y2={0} stroke="var(--ink)" strokeWidth={w * 1.1} strokeLinecap="round" />
       ) : (
@@ -271,7 +272,7 @@ export function Figure({ id, animate = false }: { id: ExerciseId; animate?: bool
 /** Top-down sketch of where to put the phone. */
 export function CameraPlan({ front, dist }: { front: boolean; dist: string }) {
   return (
-    <svg viewBox="0 0 120 120" role="img" aria-label={front ? 'Telefon przed ćwiczącym' : 'Telefon z boku ćwiczącego'}>
+    <svg viewBox="0 0 120 120" role="img" aria-label={front ? tt('Telefon przed ćwiczącym') : tt('Telefon z boku ćwiczącego')}>
       <rect x="1" y="1" width="118" height="118" rx="12" fill="var(--panel)" />
       <ellipse cx="38" cy="60" rx="10" ry="20" fill="var(--ink)" />
       <circle cx="38" cy="60" r="7" fill="var(--bg)" />

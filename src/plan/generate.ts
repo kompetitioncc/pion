@@ -11,6 +11,7 @@ import { EXERCISES, type Pattern } from '../engine/exercises';
 import type { ExerciseId } from '../engine/types';
 import { LIFTS, roundLoad, VL_STOP, type Goal } from '../engine/vbt';
 import { rulesFor, swapExercises, type Condition, type Rules, type Swap } from './conditions';
+import { tt, ttf } from '../i18n';
 
 export type Level = 'pocz' | 'sredni' | 'zaaw';
 export type Intensity = 'ciezki' | 'sredni' | 'lekki';
@@ -76,14 +77,14 @@ export interface TrainingPlan {
 }
 
 export type Region = 'nogi' | 'pchanie' | 'ciagniecie';
-export const REGION_NAME: Record<Region, string> = { nogi: 'nogi i biodra', pchanie: 'wypychanie', ciagniecie: 'przyciąganie' };
+export const REGION_NAME: Record<Region, string> = { nogi: tt('nogi i biodra'), pchanie: tt('wypychanie'), ciagniecie: tt('przyciąganie') };
 const REGION: Record<Pattern, Region> = {
   squat: 'nogi', hinge: 'nogi', single: 'nogi', hpush: 'pchanie', vpush: 'pchanie', hpull: 'ciagniecie', vpull: 'ciagniecie',
 };
 
-export const GOAL_NAME: Record<Goal, string> = { sila: 'Siła', masa: 'Masa mięśniowa', technika: 'Technika i sprawność' };
-export const LEVEL_NAME: Record<Level, string> = { pocz: 'Początkujący', sredni: 'Średniozaawansowany', zaaw: 'Zaawansowany' };
-export const INTENSITY_NAME: Record<Intensity, string> = { ciezki: 'dzień ciężki', sredni: 'dzień średni', lekki: 'dzień lekki' };
+export const GOAL_NAME: Record<Goal, string> = { sila: tt('Siła'), masa: tt('Masa mięśniowa'), technika: tt('Technika i sprawność') };
+export const LEVEL_NAME: Record<Level, string> = { pocz: tt('Początkujący'), sredni: tt('Średniozaawansowany'), zaaw: tt('Zaawansowany') };
+export const INTENSITY_NAME: Record<Intensity, string> = { ciezki: tt('dzień ciężki'), sredni: tt('dzień średni'), lekki: tt('dzień lekki') };
 
 /** Weekdays (0 = Monday) for each number of training days: rest days spread out. */
 const WEEKDAYS: Record<PlanInput['days'], number[]> = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5] };
@@ -100,12 +101,12 @@ const FULL_B: Slot[] = [['hinge', 'squat', 'single'], ['vpush', 'hpush'], ['vpul
 const FULL_C: Slot[] = [['squat', 'single', 'hinge'], ['hpush', 'vpush'], ['vpull', 'hpull'], ['single', 'hinge'], ['vpush', 'hpush']];
 
 const SPLITS: Record<PlanInput['days'], Session[]> = {
-  2: [{ kind: 'Całe ciało A', slots: FULL_A }, { kind: 'Całe ciało B', slots: FULL_B }],
-  3: [{ kind: 'Całe ciało A', slots: FULL_A }, { kind: 'Całe ciało B', slots: FULL_B }, { kind: 'Całe ciało C', slots: FULL_C }],
-  4: [{ kind: 'Dół', slots: LOWER_A }, { kind: 'Góra', slots: UPPER_A }, { kind: 'Dół', slots: LOWER_B }, { kind: 'Góra', slots: UPPER_B }],
+  2: [{ kind: tt('Całe ciało A'), slots: FULL_A }, { kind: tt('Całe ciało B'), slots: FULL_B }],
+  3: [{ kind: tt('Całe ciało A'), slots: FULL_A }, { kind: tt('Całe ciało B'), slots: FULL_B }, { kind: tt('Całe ciało C'), slots: FULL_C }],
+  4: [{ kind: tt('Dół'), slots: LOWER_A }, { kind: tt('Góra'), slots: UPPER_A }, { kind: tt('Dół'), slots: LOWER_B }, { kind: tt('Góra'), slots: UPPER_B }],
   5: [
-    { kind: 'Dół', slots: LOWER_A }, { kind: 'Góra', slots: UPPER_A }, { kind: 'Całe ciało', slots: FULL_C },
-    { kind: 'Dół', slots: LOWER_B }, { kind: 'Góra', slots: UPPER_B },
+    { kind: tt('Dół'), slots: LOWER_A }, { kind: tt('Góra'), slots: UPPER_A }, { kind: tt('Całe ciało'), slots: FULL_C },
+    { kind: tt('Dół'), slots: LOWER_B }, { kind: tt('Góra'), slots: UPPER_B },
   ],
 };
 
@@ -158,10 +159,10 @@ function baseRir(goal: Goal, main: boolean): number {
 }
 
 function warmupOf(kg: number | undefined, pct: number | undefined): string {
-  if (!kg || !pct) return 'Rozgrzewka: 2–3 serie z rosnącym ciężarem, 5 → 3 → 1 powtórzeń, bez zmęczenia.';
+  if (!kg || !pct) return tt('Rozgrzewka: 2–3 serie z rosnącym ciężarem, 5 → 3 → 1 powtórzeń, bez zmęczenia.');
   const steps = [0.5, 0.7, 0.85].filter((f) => f * pct < pct - 4);
   const sets = steps.map((f, i) => `${roundLoad(kg * f)} kg × ${[5, 3, 1][i]}`);
-  return `Rozgrzewka: pusty gryf × 8, ${sets.join(', ')}.`;
+  return ttf('Rozgrzewka: pusty gryf × 8, {0}.', sets.join(', '));
 }
 
 function restOf(goal: Goal, main: boolean): number {
@@ -181,7 +182,7 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number, rules: Rules): P
   const pat = patternOf(p.ex);
   const floor = Math.max(rules.minRir, rules.minRirBy[pat] ?? 0);
   const rir = deload ? 4 : Math.max(floor, baseRir(goal, p.main) + WEEK[w].rir);
-  if (goal === 'technika') out.note = 'Tempo 3 s w dół, krótka pauza, płynnie w górę. Nagraj jedną serię.';
+  if (goal === 'technika') out.note = tt('Tempo 3 s w dół, krótka pauza, płynnie w górę. Nagraj jedną serię.');
   // the general reminder (breathing, talk test) goes on main lifts only, so it is not on every line
   const health = [...(rules.notes[pat] ?? []), ...(p.main ? rules.every : [])];
   const withHealth = (o: PlanItem) => {
@@ -193,8 +194,8 @@ function item(p: Pick, inp: PlanInput, w: number, sets: number, rules: Rules): P
     const base = p.ex === 'pullup' ? PULLUP_REPS[goal] : BODY_REPS[goal];
     out.reps = base + (!beginner && p.intensity === 'lekki' ? 2 : 0);
     out.rir = rir;
-    if (p.ex === 'pullup') out.note = 'Jeśli nie zrobisz tylu powtórzeń: guma oporowa albo powolne opuszczanie (3–5 s) z podskoku.';
-    if (p.ex === 'pushup') out.note = 'Za łatwe przy zapasie powtórzeń: nogi na podwyższeniu albo plecak z obciążeniem.';
+    if (p.ex === 'pullup') out.note = tt('Jeśli nie zrobisz tylu powtórzeń: guma oporowa albo powolne opuszczanie (3–5 s) z podskoku.');
+    if (p.ex === 'pushup') out.note = tt('Za łatwe przy zapasie powtórzeń: nogi na podwyższeniu albo plecak z obciążeniem.');
     return withHealth(out);
   }
   const dose = p.main ? (beginner ? LINEAR[goal] : DOSE[goal][p.intensity]) : null;
@@ -334,10 +335,10 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
           reps: 0,
           minutes: w === 3 ? 20 : 25 + 5 * Math.min(w, 2),
           note: rules.bike
-            ? 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Rower: mniej obciąża kolana niż bieganie.'
+            ? tt('Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Rower: mniej obciąża kolana niż bieganie.')
             : inp.goal === 'masa'
-              ? 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Najlepiej rower: mniej koliduje z przyrostem mięśni niż bieganie.'
-              : 'Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2).',
+              ? tt('Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2). Najlepiej rower: mniej koliduje z przyrostem mięśni niż bieganie.')
+              : tt('Po treningu siłowym, spokojne tempo, w którym da się rozmawiać (strefa 2).'),
         });
       }
       const lifts = s.picks.map((p) => EXERCISES[p.ex].name.toLowerCase());
@@ -345,7 +346,7 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
         week: w + 1,
         day: d + 1,
         date: inp.start + (w * 7 + wd) * 864e5,
-        title: lifts.length ? lifts.join(', ') : 'Cardio',
+        title: lifts.length ? lifts.join(', ') : tt('Cardio'),
         kind: s.kind,
         items,
       });
@@ -358,19 +359,19 @@ export function generatePlan(inp: PlanInput): TrainingPlan {
 
 /** How to adjust the day's load from the first rep's speed (shown once above the plan). */
 export const AUTOREG =
-  'Ciężar dnia: jeśli pierwsze powtórzenie jest szybsze niż górna granica docelowej prędkości, dodaj 2,5–5%. ' +
-  'Jeśli wolniejsze niż dolna, odejmij 5%. Forma zmienia się z dnia na dzień i plan ma to uwzględniać.';
+  tt('Ciężar dnia: jeśli pierwsze powtórzenie jest szybsze niż górna granica docelowej prędkości, dodaj 2,5–5%. ') +
+  tt('Jeśli wolniejsze niż dolna, odejmij 5%. Forma zmienia się z dnia na dzień i plan ma to uwzględniać.');
 
 /** The evidence behind the plan, shown under "Dlaczego tak". */
 export const SOURCES: { text: string; ref: string; doi: string }[] = [
-  { text: 'Więcej serii w tygodniu daje więcej mięśni i siły, ale z malejącym zyskiem.', ref: 'Pelland i in. 2026, Sports Med', doi: '10.1007/s40279-025-02344-w' },
-  { text: 'Dokładanie serii w jednym treningu daje coraz mniej, więc objętość rozkładamy na dni.', ref: 'Remmert i in. 2026, Sports Med', doi: '10.1007/s40279-026-02590-6' },
-  { text: 'Każdy wzorzec ruchu co najmniej 2× w tygodniu: siła rośnie z częstotliwością.', ref: 'Schoenfeld i in. 2019, J Sports Sci', doi: '10.1080/02640414.2018.1555906' },
-  { text: 'Mięśnie rosną tym bardziej, im bliżej upadku kończysz serię; siła rośnie podobnie w szerokim zakresie RIR.', ref: 'Robinson i in. 2024, Sports Med', doi: '10.1007/s40279-024-02069-2' },
-  { text: 'Spadek prędkości w serii mierzy zmęczenie; niższy próg dla siły, wyższy dla masy.', ref: 'Jukic i in. 2023, Sports Med', doi: '10.1007/s40279-022-01754-4' },
-  { text: 'Dni ciężki, średni i lekki dają więcej siły u trenujących; u początkujących nie ma różnicy.', ref: 'Moesgaard i in. 2022, Sports Med', doi: '10.1007/s40279-021-01636-1' },
-  { text: 'Dłuższe przerwy lekko sprzyjają masie mięśni nóg i rąk.', ref: 'Singer i in. 2024, Front Sports Act Living', doi: '10.3389/fspor.2024.1429789' },
-  { text: 'Bieganie może hamować przyrost mięśni bardziej niż rower, dlatego przy celu „masa” polecamy rower.', ref: 'Lundberg i in. 2022, Sports Med', doi: '10.1007/s40279-022-01688-x' },
+  { text: tt('Więcej serii w tygodniu daje więcej mięśni i siły, ale z malejącym zyskiem.'), ref: tt('Pelland i in. 2026, Sports Med'), doi: '10.1007/s40279-025-02344-w' },
+  { text: tt('Dokładanie serii w jednym treningu daje coraz mniej, więc objętość rozkładamy na dni.'), ref: tt('Remmert i in. 2026, Sports Med'), doi: '10.1007/s40279-026-02590-6' },
+  { text: tt('Każdy wzorzec ruchu co najmniej 2× w tygodniu: siła rośnie z częstotliwością.'), ref: tt('Schoenfeld i in. 2019, J Sports Sci'), doi: '10.1080/02640414.2018.1555906' },
+  { text: tt('Mięśnie rosną tym bardziej, im bliżej upadku kończysz serię; siła rośnie podobnie w szerokim zakresie RIR.'), ref: tt('Robinson i in. 2024, Sports Med'), doi: '10.1007/s40279-024-02069-2' },
+  { text: tt('Spadek prędkości w serii mierzy zmęczenie; niższy próg dla siły, wyższy dla masy.'), ref: tt('Jukic i in. 2023, Sports Med'), doi: '10.1007/s40279-022-01754-4' },
+  { text: tt('Dni ciężki, średni i lekki dają więcej siły u trenujących; u początkujących nie ma różnicy.'), ref: tt('Moesgaard i in. 2022, Sports Med'), doi: '10.1007/s40279-021-01636-1' },
+  { text: tt('Dłuższe przerwy lekko sprzyjają masie mięśni nóg i rąk.'), ref: tt('Singer i in. 2024, Front Sports Act Living'), doi: '10.3389/fspor.2024.1429789' },
+  { text: tt('Bieganie może hamować przyrost mięśni bardziej niż rower, dlatego przy celu „masa” polecamy rower.'), ref: tt('Lundberg i in. 2022, Sports Med'), doi: '10.1007/s40279-022-01688-x' },
 ];
 
 /** Monday 00:00 of the week containing t (local time). */

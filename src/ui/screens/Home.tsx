@@ -7,16 +7,17 @@ import { Figure } from '../Figure';
 import { Icon } from '../icons';
 import { SessionList } from './History';
 import { itemText, nextDay, usePlan } from './Plan';
+import { tt, ttf, LOCALE } from '../../i18n';
 
-const VIEW: Record<string, string> = { side: 'z boku', front: 'z przodu', oblique: 'pod kątem' };
+const VIEW: Record<string, string> = { side: tt('z boku'), front: tt('z przodu'), oblique: tt('pod kątem') };
 
 /** The exercise list by movement pattern: what a balanced week is made of. */
 const GROUPS: { name: string; patterns: Pattern[] }[] = [
-  { name: 'Przysiad', patterns: ['squat'] },
-  { name: 'Zawias biodrowy', patterns: ['hinge'] },
-  { name: 'Na jednej nodze', patterns: ['single'] },
-  { name: 'Wypychanie', patterns: ['hpush', 'vpush'] },
-  { name: 'Przyciąganie', patterns: ['hpull', 'vpull'] },
+  { name: tt('Przysiad'), patterns: ['squat'] },
+  { name: tt('Zawias biodrowy'), patterns: ['hinge'] },
+  { name: tt('Na jednej nodze'), patterns: ['single'] },
+  { name: tt('Wypychanie'), patterns: ['hpush', 'vpush'] },
+  { name: tt('Przyciąganie'), patterns: ['hpull', 'vpull'] },
 ];
 
 export function Home() {
@@ -29,12 +30,12 @@ export function Home() {
     <div className="wrap">
       <div className="top">
         <div>
-          <h1>Trening</h1>
-          <p className="lede">Wybierz ćwiczenie, nagraj serię telefonem i sprawdź technikę każdego powtórzenia.</p>
+          <h1>{tt('Trening')}</h1>
+          <p className="lede">{tt('Wybierz ćwiczenie, nagraj serię telefonem i sprawdź technikę każdego powtórzenia.')}</p>
         </div>
         {!plan.active && (
           <button className="quota" onClick={() => go({ name: 'account' })}>
-            {left > 0 ? `Zostały ${left} z ${FREE_PER_WEEK} darmowych analiz w tym tygodniu` : 'Darmowe analizy na ten tydzień wykorzystane'}
+            {left > 0 ? ttf('Zostały {0} z {1} darmowych analiz w tym tygodniu', left, FREE_PER_WEEK) : tt('Darmowe analizy na ten tydzień wykorzystane')}
           </button>
         )}
       </div>
@@ -43,13 +44,13 @@ export function Home() {
         <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
           <div>
             <div className="small muted">
-              {nd.today ? 'Dziś w planie' : `Następny trening: ${new Date(nd.day.date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })}`}
+              {nd.today ? tt('Dziś w planie') : ttf('Następny trening: {0}', new Date(nd.day.date).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }))}
             </div>
             <h2 className="as-h3" style={{ marginTop: 4 }}>
-              Tydzień {nd.day.week}, dzień {nd.day.day}
+              {ttf('Tydzień {0}, dzień {1}', nd.day.week, nd.day.day)}
             </h2>
             <p className="small" style={{ marginTop: 4 }}>
-              {nd.day.items.map((i) => `${i.ex === 'cardio' ? 'Cardio' : EXERCISES[i.ex].name} ${itemText(i)}`).join('  ·  ')}
+              {nd.day.items.map((i) => `${i.ex === 'cardio' ? tt('Cardio') : EXERCISES[i.ex].name} ${itemText(i)}`).join('  ·  ')}
             </p>
           </div>
           <Icon.plan />
@@ -57,10 +58,9 @@ export function Home() {
       ) : (
         <button className="panel today-card item-like" onClick={() => go({ name: 'plan' })}>
           <div>
-            <h2 className="as-h3">Plan treningowy na 4 tygodnie</h2>
+            <h2 className="as-h3">{tt('Plan treningowy na 4 tygodnie')}</h2>
             <p className="small muted" style={{ marginTop: 4 }}>
-              Ciężary, serie i docelowa prędkość sztangi, liczone z Twoich nagrań.
-            </p>
+              {tt('Ciężary, serie i docelowa prędkość sztangi, liczone z Twoich nagrań.')}</p>
           </div>
           <Icon.plan />
         </button>
@@ -68,15 +68,14 @@ export function Home() {
 
       <button className="panel today-card item-like" onClick={() => go({ name: 'posture' })}>
         <div>
-          <h2 className="as-h3">Postawa ze zdjęć</h2>
+          <h2 className="as-h3">{tt('Postawa ze zdjęć')}</h2>
           <p className="small muted" style={{ marginTop: 4 }}>
-            Dwa zdjęcia, przodem i bokiem: linia pionu, wysokość barków i bioder, ustawienie kolan i głowy.
-          </p>
+            {tt('Dwa zdjęcia, przodem i bokiem: linia pionu, wysokość barków i bioder, ustawienie kolan i głowy.')}</p>
         </div>
         <Icon.posture />
       </button>
 
-      <h2 className="sr-only">Ćwiczenia</h2>
+      <h2 className="sr-only">{tt('Ćwiczenia')}</h2>
       {GROUPS.map((g) => (
         <section className="ex-group" key={g.name} aria-labelledby={`g-${g.patterns[0]}`}>
           <h3 className="ex-group-h" id={`g-${g.patterns[0]}`}>{g.name}</h3>
@@ -98,11 +97,10 @@ export function Home() {
                   <h4>{e.name}</h4>
                   <p>{e.short}</p>
                   <p className="card-meta">
-                    Kamera {e.views.map((v) => VIEW[v]).join(' lub ')}
+                    {tt('Kamera')}{' '}{e.views.map((v) => VIEW[v]).join(tt(' lub '))}
                     {!e.free && !plan.active && (
                       <span className="pro-mark">
-                        <Icon.lock /> Pro
-                      </span>
+                        <Icon.lock /> {' '}{tt('Pro')}</span>
                     )}
                   </p>
                 </div>
@@ -113,7 +111,7 @@ export function Home() {
       ))}
 
       <section className="section">
-        <h2>Ostatnie analizy</h2>
+        <h2>{tt('Ostatnie analizy')}</h2>
         <SessionList limit={4} />
       </section>
     </div>

@@ -17,6 +17,7 @@ import { Process } from './ui/screens/Process';
 import { Report } from './ui/screens/Report';
 import { Setup } from './ui/screens/Setup';
 import { Trim } from './ui/screens/Trim';
+import { tt, ttf } from './i18n';
 
 export type Route =
   | { name: 'home' }
@@ -128,8 +129,8 @@ export function App() {
   const blocked = useCallback(
     (ex: ExerciseId) => {
       if (plan.active) return null;
-      if (!EXERCISES[ex].free) return `${EXERCISES[ex].name} jest w planie Pro.`;
-      if (usesThisWeek() >= FREE_PER_WEEK) return `Plan darmowy obejmuje ${FREE_PER_WEEK} analizy w tygodniu.`;
+      if (!EXERCISES[ex].free) return ttf('{0} jest w planie Pro.', EXERCISES[ex].name);
+      if (usesThisWeek() >= FREE_PER_WEEK) return ttf('Plan darmowy obejmuje {0} analizy w tygodniu.', FREE_PER_WEEK);
       return null;
     },
     [plan.active],
@@ -147,16 +148,16 @@ export function App() {
         ? route.name
         : 'home';
   const tabs: [Route['name'], string, () => JSX.Element][] = [
-    ['home', 'Trening', Icon.train],
-    ['plan', 'Plan', Icon.plan],
-    ['history', 'Historia', Icon.history],
-    ['account', 'Konto', Icon.account],
+    ['home', tt('Trening'), Icon.train],
+    ['plan', tt('Plan'), Icon.plan],
+    ['history', tt('Historia'), Icon.history],
+    ['account', tt('Konto'), Icon.account],
   ];
 
   return (
     <Ctx.Provider value={ctx}>
       <div className="shell">
-        <nav className="tabs" aria-label="Główne">
+        <nav className="tabs" aria-label={tt('Główne')}>
           <div className="brand" aria-hidden="true">
             <Mark size={36} />
           </div>

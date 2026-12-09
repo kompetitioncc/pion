@@ -5,11 +5,12 @@ import { useApp } from '../../App';
 import { analyzePosture, POSTURE_SOURCES, type PostureResult, type PostureView } from '../../engine/posture';
 import { loadImageDetector } from '../../pose/detector';
 import { Icon } from '../icons';
+import { tt, ttf, DS } from '../../i18n';
 
-const VIEW_NAME: Record<PostureView, string> = { front: 'Przodem lub tyłem', side: 'Bokiem' };
+const VIEW_NAME: Record<PostureView, string> = { front: tt('Przodem lub tyłem'), side: tt('Bokiem') };
 const HOW: Record<PostureView, string> = {
-  front: 'Stań przodem albo tyłem do aparatu, stopy na szerokość bioder, ręce luźno wzdłuż ciała, wzrok przed siebie. Tyłem lepiej widać barki i biodra.',
-  side: 'Stań bokiem do aparatu, swobodnie, tak jak zwykle stoisz. Ręce luźno, nie prostuj się na siłę.',
+  front: tt('Stań przodem albo tyłem do aparatu, stopy na szerokość bioder, ręce luźno wzdłuż ciała, wzrok przed siebie. Tyłem lepiej widać barki i biodra.'),
+  side: tt('Stań bokiem do aparatu, swobodnie, tak jak zwykle stoisz. Ręce luźno, nie prostuj się na siłę.'),
 };
 
 interface Shot { url: string; w: number; h: number; res?: PostureResult; error?: string }
@@ -59,7 +60,7 @@ function Overlay({ shot }: { shot: Shot }) {
       ref={ref}
       className="posture-img"
       role="img"
-      aria-label={`Zdjęcie z naniesioną linią pionu${shot.res ? `, ${warn ? `${warn} odchylenia do sprawdzenia` : 'bez wyraźnych odchyleń'}` : ''}`}
+      aria-label={ttf('Zdjęcie z naniesioną linią pionu{0}', shot.res ? `, ${warn ? ttf('{0} odchylenia do sprawdzenia', warn) : tt('bez wyraźnych odchyleń')}` : '')}
     />
   );
 }
@@ -72,7 +73,7 @@ function Slot({ view, shot, busy, onFile }: { view: PostureView; shot?: Shot; bu
       <p className="small muted">{HOW[view]}</p>
       {shot && <Overlay shot={shot} />}
       <label className={`btn${shot ? '' : ' primary'}`} htmlFor={id} aria-disabled={busy}>
-        <Icon.camera /> {shot ? 'Inne zdjęcie' : 'Zrób lub wybierz zdjęcie'}
+        <Icon.camera /> {shot ? tt('Inne zdjęcie') : tt('Zrób lub wybierz zdjęcie')}
       </label>
       <input
         id={id}
@@ -94,7 +95,7 @@ function Slot({ view, shot, busy, onFile }: { view: PostureView; shot?: Shot; bu
             <li key={f.id} className={f.status}>
               <span className={`dot ${f.status}`} aria-hidden="true" />
               <div>
-                <b>{f.name}</b> <span className="muted">{String(f.value).replace('.', ',')}{f.unit === '%' ? '% wzrostu' : '°'}</span>
+                <b>{f.name}</b> <span className="muted">{String(f.value).replace('.', DS)}{f.unit === '%' ? tt('% wzrostu') : '°'}</span>
                 <div className="small">{f.text}</div>
                 {f.tip && <div className="fine">{f.tip}</div>}
               </div>
@@ -112,14 +113,14 @@ export function Posture() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (view: PostureView, file: File) => {
-    setBusy('Wczytuję model ruchu…');
+    setBusy(tt('Wczytuję model ruchu…'));
     try {
       const { canvas, url } = await readImage(file);
-      const det = await loadImageDetector((got, total) => total && setBusy(`Pobieram model ruchu: ${Math.round((got / total) * 100)}%`));
-      setBusy('Szukam sylwetki…');
+      const det = await loadImageDetector((got, total) => total && setBusy(ttf('Pobieram model ruchu: {0}%', Math.round((got / total) * 100))));
+      setBusy(tt('Szukam sylwetki…'));
       const pose = det.detect(canvas);
       const shot: Shot = { url, w: canvas.width, h: canvas.height };
-      if (!pose) shot.error = 'Nie widać sylwetki. Zrób zdjęcie całej postaci, w dobrym świetle, na jednolitym tle.';
+      if (!pose) shot.error = tt('Nie widać sylwetki. Zrób zdjęcie całej postaci, w dobrym świetle, na jednolitym tle.');
       else shot.res = analyzePosture(pose, view);
       setShots((s) => ({ ...s, [view]: shot }));
     } catch (e) {
@@ -132,21 +133,17 @@ export function Posture() {
   return (
     <div className="wrap">
       <button className="back" onClick={() => go({ name: 'home' })}>
-        <Icon.back /> Trening
-      </button>
+        <Icon.back /> {' '}{tt('Trening')}</button>
       <div className="top">
         <div>
-          <h1>Postawa</h1>
+          <h1>{tt('Postawa')}</h1>
           <p className="lede">
-            Dwa zdjęcia na stojąco: przodem i bokiem. Pion nanosi linię pionu i sprawdza, czy barki, biodra, kolana i głowa się od niej odchylają.
-          </p>
+            {tt('Dwa zdjęcia na stojąco: przodem i bokiem. Pion nanosi linię pionu i sprawdza, czy barki, biodra, kolana i głowa się od niej odchylają.')}</p>
         </div>
       </div>
       <div className="panel posture-how">
         <p className="small">
-          Telefon pionowo, na wysokości bioder, 2–3 m od Ciebie, cała sylwetka w kadrze. Obcisły strój albo bielizna sportowa, boso. Zdjęcia
-          nie opuszczają urządzenia i nie są zapisywane.
-        </p>
+          {tt('Telefon pionowo, na wysokości bioder, 2–3 m od Ciebie, cała sylwetka w kadrze. Obcisły strój albo bielizna sportowa, boso. Zdjęcia nie opuszczają urządzenia i nie są zapisywane.')}</p>
       </div>
       {busy && <p className="small" role="status">{busy}</p>}
       <div className="section two">
@@ -155,15 +152,15 @@ export function Posture() {
         ))}
       </div>
       <div className="panel section limits">
-        <h2>Czego to nie mówi</h2>
+        <h2>{tt('Czego to nie mówi')}</h2>
         <ul className="small">
-          <li>To przesiew, nie diagnoza. Jedno zdjęcie pokazuje, jak stoisz w tej sekundzie, a ustawienie aparatu i ubranie zmieniają wynik o kilka stopni.</li>
-          <li>Postawa na stojąco słabo przewiduje ból. Ludzie bez bólu mają bardzo różne postawy, a odchylenie nie oznacza, że coś jest źle.</li>
-          <li>Skoliozy nie da się ocenić ze zdjęcia. Jeśli jeden bark i jedno biodro są stale wyżej albo w skłonie do przodu jedna strona pleców jest wyższa, zgłoś się do lekarza.</li>
-          <li>Ból, drętwienie albo uraz: najpierw fizjoterapeuta lub lekarz, potem trening.</li>
+          <li>{tt('To przesiew, nie diagnoza. Jedno zdjęcie pokazuje, jak stoisz w tej sekundzie, a ustawienie aparatu i ubranie zmieniają wynik o kilka stopni.')}</li>
+          <li>{tt('Postawa na stojąco słabo przewiduje ból. Ludzie bez bólu mają bardzo różne postawy, a odchylenie nie oznacza, że coś jest źle.')}</li>
+          <li>{tt('Skoliozy nie da się ocenić ze zdjęcia. Jeśli jeden bark i jedno biodro są stale wyżej albo w skłonie do przodu jedna strona pleców jest wyższa, zgłoś się do lekarza.')}</li>
+          <li>{tt('Ból, drętwienie albo uraz: najpierw fizjoterapeuta lub lekarz, potem trening.')}</li>
         </ul>
         <details className="why">
-          <summary>Źródła</summary>
+          <summary>{tt('Źródła')}</summary>
           <ul>
             {POSTURE_SOURCES.map((x) => (
               <li key={x.doi}>
@@ -174,12 +171,11 @@ export function Posture() {
               </li>
             ))}
           </ul>
-          <p className="fine">Źródła wyszukane w PubMed.</p>
+          <p className="fine">{tt('Źródła wyszukane w PubMed.')}</p>
         </details>
       </div>
       <button className="btn section" onClick={() => go({ name: 'plan' })}>
-        <Icon.plan /> Plan treningowy z uwzględnieniem zdrowia
-      </button>
+        <Icon.plan /> {' '}{tt('Plan treningowy z uwzględnieniem zdrowia')}</button>
     </div>
   );
 }

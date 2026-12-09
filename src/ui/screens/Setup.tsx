@@ -5,6 +5,7 @@ import type { ExerciseId } from '../../engine/types';
 import { getKeepVideo, getLoad, getProfile, setLoad, setProfile } from '../../store/prefs';
 import { CameraPlan, Figure, figAspect, targetOf } from '../Figure';
 import { Icon } from '../icons';
+import { tt, ttf } from '../../i18n';
 
 const num = (s: string, lo: number, hi: number) => {
   const v = Number(s.replace(',', '.'));
@@ -44,8 +45,7 @@ export function Setup({ ex }: { ex: ExerciseId }) {
   return (
     <div className="wrap">
       <button className="back" onClick={() => go({ name: 'home' })}>
-        <Icon.back /> Ćwiczenia
-      </button>
+        <Icon.back /> {' '}{tt('Ćwiczenia')}</button>
       <div className="setup">
         <div>
           <h1>{e.name}</h1>
@@ -54,66 +54,57 @@ export function Setup({ ex }: { ex: ExerciseId }) {
             <Figure id={ex} animate />
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>
-            Szary: pozycja startowa. Niebieski: ruch do punktu zwrotnego, cel: {targetOf(ex)}. Przerywana linia: pion nad środkiem stopy.
-          </p>
+            {ttf('Szary: pozycja startowa. Niebieski: ruch do punktu zwrotnego, cel: {0}. Przerywana linia: pion nad środkiem stopy.', targetOf(ex))}</p>
           <div className="how">
-            <CameraPlan front={front} dist={ex === 'pushup' ? '2 m' : front ? '2,5 m' : '2,5–3 m'} />
+            <CameraPlan front={front} dist={ex === 'pushup' ? '2 m' : front ? tt('2,5 m') : tt('2,5–3 m')} />
             <div>
-              <h2 className="as-h3">Ustawienie telefonu</h2>
+              <h2 className="as-h3">{tt('Ustawienie telefonu')}</h2>
               <p className="muted" style={{ marginTop: 4 }}>{e.camera}</p>
             </div>
           </div>
         </div>
 
         <form className="form panel" onSubmit={(ev) => ev.preventDefault()}>
-          <h2>Twoje dane</h2>
-          <p className="muted small">Wzrost służy do przeliczenia pikseli na centymetry, a masa i obciążenie do szacunku mocy.</p>
+          <h2>{tt('Twoje dane')}</h2>
+          <p className="muted small">{tt('Wzrost służy do przeliczenia pikseli na centymetry, a masa i obciążenie do szacunku mocy.')}</p>
           <div className="fields">
             <label className="f" htmlFor="f-h">
-              Wzrost
-              <span className="unit">
+              {tt('Wzrost')}<span className="unit">
                 <input id="f-h" inputMode="decimal" value={h} onChange={(x) => setH(x.target.value)} aria-invalid={hv === null} />
                 <em>cm</em>
               </span>
             </label>
             <label className="f" htmlFor="f-m">
-              Masa ciała
-              <span className="unit">
+              {tt('Masa ciała')}<span className="unit">
                 <input id="f-m" inputMode="decimal" value={m} onChange={(x) => setM(x.target.value)} aria-invalid={mv === null} />
                 <em>kg</em>
               </span>
             </label>
             {e.usesLoad && (
               <label className="f" htmlFor="f-l">
-                Obciążenie
-                <span className="unit">
+                {tt('Obciążenie')}<span className="unit">
                   <input id="f-l" inputMode="decimal" value={l} onChange={(x) => setL(x.target.value)} aria-invalid={lv === null} />
                   <em>kg</em>
                 </span>
-                <span className="hint">Suma: sztanga z talerzami lub oba hantle. 0 bez obciążenia.</span>
+                <span className="hint">{tt('Suma: sztanga z talerzami lub oba hantle. 0 bez obciążenia.')}</span>
               </label>
             )}
           </div>
-          {!valid && <p className="small" style={{ color: 'var(--bad)' }}>Sprawdź wartości: wzrost 120–230 cm, masa 30–250 kg.</p>}
+          {!valid && <p className="small" style={{ color: 'var(--bad)' }}>{tt('Sprawdź wartości: wzrost 120–230 cm, masa 30–250 kg.')}</p>}
           <div className="actions">
             <button type="button" className="btn primary" disabled={!valid} onClick={() => file.current?.click()}>
-              <Icon.video /> Wgraj nagranie
-            </button>
+              <Icon.video /> {' '}{tt('Wgraj nagranie')}</button>
             <button
               type="button"
               className="btn"
               disabled={!valid}
               onClick={() => gate() && go({ name: 'live', ex, profile: profile() })}
             >
-              <Icon.camera /> Kamera na żywo
-            </button>
+              <Icon.camera /> {' '}{tt('Kamera na żywo')}</button>
           </div>
           <input ref={file} type="file" accept="video/*" hidden onChange={(x) => pick(x.target.files?.[0])} />
           <p className="fine">
-            Analiza działa w całości na tym urządzeniu, nagranie nie jest nigdzie wysyłane.{' '}
-            {getKeepVideo() ? 'Zostaje w pamięci aplikacji, żeby raport mógł pokazać linie na wideo; wyłączysz to w Koncie.' : 'Nie zapisujemy go: w raporcie zostaje szkielet ruchu i kadry powtórzeń.'}{' '}
-            Najlepiej sprawdza się nagranie jednej serii, do 3 minut.
-          </p>
+            {ttf('Analiza działa w całości na tym urządzeniu, nagranie nie jest nigdzie wysyłane. {0} Najlepiej sprawdza się nagranie jednej serii, do 3 minut.', getKeepVideo() ? tt('Zostaje w pamięci aplikacji, żeby raport mógł pokazać linie na wideo; wyłączysz to w Koncie.') : tt('Nie zapisujemy go: w raporcie zostaje szkielet ruchu i kadry powtórzeń.'))}</p>
         </form>
       </div>
     </div>

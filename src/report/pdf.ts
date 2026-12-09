@@ -6,6 +6,7 @@ import { median } from '../engine/geometry';
 import type { Status } from '../engine/types';
 import type { Session } from '../store/db';
 import { f1, f2, fatigue, tempo, verdict } from '../ui/screens/Report';
+import { tt, ttf, LOCALE } from '../i18n';
 
 const C = {
   ink: [17, 18, 20] as const,
@@ -68,8 +69,8 @@ export async function makePdf(s: Session) {
   fill(C.plate);
   doc.rect(0, 0, W, 34, 'F');
   text('Pion', M, 14, 13, true, [255, 255, 255]);
-  text(`Raport techniki: ${ex.name}`, M, 26, 22, true, [255, 255, 255]);
-  const date = new Date(s.createdAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
+  text(ttf('Raport techniki: {0}', ex.name), M, 26, 22, true, [255, 255, 255]);
+  const date = new Date(s.createdAt).toLocaleString(LOCALE, { dateStyle: 'long', timeStyle: 'short' });
   text(date, W - M, 14, 10, false, [255, 255, 255], { align: 'right' });
   y = 48;
 
@@ -78,24 +79,24 @@ export async function makePdf(s: Session) {
   text(sc === null ? '–' : String(sc), M, y + 14, 54, true, sc === null ? C.muted : ST[statusOf(sc)]);
   text(verdict(sc), M + 40, y + 2, 16, true);
   const ctxLine = [
-    `Ujęcie ${a.view === 'side' ? 'z boku' : a.view === 'front' ? 'z przodu' : 'pod kątem'}`,
-    ex.usesLoad && a.profile.loadKg ? `obciążenie ${a.profile.loadKg} kg` : null,
-    `wzrost ${a.profile.heightCm} cm, masa ${a.profile.massKg} kg`,
-    `nagranie ${f1(a.duration)} s, ${Math.round(a.fps)} kl./s`,
+    ttf('Ujęcie {0}', a.view === 'side' ? tt('z boku') : a.view === 'front' ? tt('z przodu') : tt('pod kątem')),
+    ex.usesLoad && a.profile.loadKg ? ttf('obciążenie {0} kg', a.profile.loadKg) : null,
+    ttf('wzrost {0} cm, masa {1} kg', a.profile.heightCm, a.profile.massKg),
+    ttf('nagranie {0} s, {1} kl./s', f1(a.duration), Math.round(a.fps)),
   ].filter(Boolean).join(', ');
   wrap(ctxLine, M + 40, y + 9, CW - 40, 10, C.muted);
-  if (s.sample) text('Przykładowa analiza na manekinie', M + 40, y + 20, 10, true, C.plate);
+  if (s.sample) text(tt('Przykładowa analiza na manekinie'), M + 40, y + 20, 10, true, C.plate);
   y += 28;
 
   // stats row
   const mcv = a.reps.map((r) => r.mcv).filter((v): v is number => v !== null);
   const pw = a.reps.map((r) => r.powerW).filter((v): v is number => v !== null);
   const stats: [string, string][] = [
-    [String(a.reps.length), 'powtórzeń'],
-    [a.reps.length ? `${tempo({ ecc: median(a.reps.map((r) => r.ecc)), pause: median(a.reps.map((r) => r.pause)), con: median(a.reps.map((r) => r.con)) })} s` : '–', 'tempo dół, pauza, góra'],
-    [mcv.length ? `${f2(mcv.reduce((x, z) => x + z, 0) / mcv.length)} m/s` : '–', 'śr. prędkość koncentryczna'],
-    [a.velocityLoss !== null ? `${Math.round(a.velocityLoss * 100)}%` : '–', a.velocityLoss !== null ? `spadek prędkości: ${fatigue(a.velocityLoss)}` : 'spadek prędkości'],
-    [pw.length ? `${Math.round(pw.reduce((x, z) => x + z, 0) / pw.length)} W` : '–', 'śr. moc, szacunek'],
+    [String(a.reps.length), tt('powtórzeń')],
+    [a.reps.length ? `${tempo({ ecc: median(a.reps.map((r) => r.ecc)), pause: median(a.reps.map((r) => r.pause)), con: median(a.reps.map((r) => r.con)) })} s` : '–', tt('tempo dół, pauza, góra')],
+    [mcv.length ? `${f2(mcv.reduce((x, z) => x + z, 0) / mcv.length)} m/s` : '–', tt('śr. prędkość koncentryczna')],
+    [a.velocityLoss !== null ? `${Math.round(a.velocityLoss * 100)}%` : '–', a.velocityLoss !== null ? ttf('spadek prędkości: {0}', fatigue(a.velocityLoss)) : tt('spadek prędkości')],
+    [pw.length ? `${Math.round(pw.reduce((x, z) => x + z, 0) / pw.length)} W` : '–', tt('śr. moc, szacunek')],
   ];
   const sw = CW / stats.length;
   fill(C.panel);
@@ -107,14 +108,14 @@ export async function makePdf(s: Session) {
   y += 32;
 
   // warnings
-  for (const w of [...a.warnings, ...(a.unsupported.length ? [`Z tego ujęcia nie oceniono: ${a.unsupported.join(', ').toLowerCase()}.`] : [])]) {
+  for (const w of [...a.warnings, ...(a.unsupported.length ? [ttf('Z tego ujęcia nie oceniono: {0}.', a.unsupported.join(', ').toLowerCase())] : [])]) {
     need(10);
     y += wrap(w, M, y, CW, 9.5, C.warn) + 2;
   }
   y += 4;
 
   // findings
-  text('Ocena elementów techniki', M, y, 15, true);
+  text(tt('Ocena elementów techniki'), M, y, 15, true);
   y += 8;
   for (const f of a.findings) {
     doc.setFontSize(10);
@@ -124,7 +125,7 @@ export async function makePdf(s: Session) {
     fill(ST[f.worst]);
     doc.circle(M + 2, y - 1.3, 1.8, 'F');
     text(f.name, M + 7, y, 12, true);
-    text(`${f.good} dobrze, ${f.warn} uwaga, ${f.bad} błąd; typowo ${f.typical}`, W - M, y, 9, false, C.muted, { align: 'right' });
+    text(ttf('{0} dobrze, {1} uwaga, {2} błąd; typowo {3}', f.good, f.warn, f.bad, f.typical), W - M, y, 9, false, C.muted, { align: 'right' });
     y += 5.5;
     wrap(f.note, M + 7, y, CW - 10, 10);
     y += lines.length * 4.4 + 4;
@@ -133,7 +134,7 @@ export async function makePdf(s: Session) {
   // movement trace
   need(70);
   y += 4;
-  text(`${ex.signalName} w czasie`, M, y, 15, true);
+  text(ttf('{0} w czasie', ex.signalName), M, y, 15, true);
   y += 5;
   const pts = a.frames.filter((f) => f.s !== null);
   if (pts.length > 1) {
@@ -168,16 +169,16 @@ export async function makePdf(s: Session) {
 
   // reps table
   need(20);
-  text('Powtórzenia', M, y, 15, true);
+  text(tt('Powtórzenia'), M, y, 15, true);
   y += 7;
   const cols = [
-    { h: 'Nr', w: 10 },
-    { h: 'Ocena', w: 16 },
+    { h: tt('Nr'), w: 10 },
+    { h: tt('Ocena'), w: 16 },
     { h: 'Tempo, s', w: 26 },
-    { h: 'Zakres', w: 18 },
-    { h: 'Prędkość', w: 22 },
-    { h: 'Moc', w: 16 },
-    { h: 'Najważniejsza uwaga', w: CW - 108 },
+    { h: tt('Zakres'), w: 18 },
+    { h: tt('Prędkość'), w: 22 },
+    { h: tt('Moc'), w: 16 },
+    { h: tt('Najważniejsza uwaga'), w: CW - 108 },
   ];
   const head = () => {
     fill(C.panel);
@@ -204,7 +205,7 @@ export async function makePdf(s: Session) {
       r.romCm !== null ? `${Math.round(r.romCm)} cm` : '–',
       r.mcv !== null ? `${f2(r.mcv)} m/s` : '–',
       r.powerW !== null ? `${Math.round(r.powerW)} W` : '–',
-      w ? `${w.name}: ${w.shown}` : 'bez uwag',
+      w ? `${w.name}: ${w.shown}` : tt('bez uwag'),
     ];
     let x = M + 2;
     cells.forEach((c, i) => {
@@ -222,7 +223,7 @@ export async function makePdf(s: Session) {
   if (s.thumbs.length) {
     y += 8;
     need(80);
-    text('Najniższy punkt każdego powtórzenia', M, y, 15, true);
+    text(tt('Najniższy punkt każdego powtórzenia'), M, y, 15, true);
     y += 6;
     const per = 4, gap = 4, tw = (CW - gap * (per - 1)) / per;
     const ar = a.height && a.width ? a.height / a.width : 1.3;
@@ -240,7 +241,7 @@ export async function makePdf(s: Session) {
       } catch {
         /* skip a broken still */
       }
-      text(`Powtórzenie ${i + 1}: ${a.reps[i]?.score ?? '–'}/100`, x, y + th + 4.5, 8.5, false, C.muted);
+      text(ttf('Powtórzenie {0}: {1}/100', i + 1, a.reps[i]?.score ?? '–'), x, y + th + 4.5, 8.5, false, C.muted);
     });
   }
 
@@ -249,7 +250,7 @@ export async function makePdf(s: Session) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     text(
-      'Pion ocenia geometrię ruchu z obrazu 2D; cm, m/s i W to szacunki. Narzędzie treningowe, nie diagnoza medyczna.',
+      tt('Pion ocenia geometrię ruchu z obrazu 2D; cm, m/s i W to szacunki. Narzędzie treningowe, nie diagnoza medyczna.'),
       M, 291, 7.5, false, C.muted,
     );
     text(`${i} / ${n}`, W - M, 291, 7.5, false, C.muted, { align: 'right' });

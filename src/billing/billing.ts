@@ -6,6 +6,7 @@
 // apps, so native builds never show the web checkout.
 import { Capacitor } from '@capacitor/core';
 import { PRICE } from './plans';
+import { tt, ttf } from '../i18n';
 
 export interface Plan {
   active: boolean;
@@ -69,7 +70,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...init.headers },
   });
-  if (!res.ok) throw new Error((await res.text()) || `Błąd serwera (${res.status})`);
+  if (!res.ok) throw new Error((await res.text()) || ttf('Błąd serwera ({0})', res.status));
   return res.json() as Promise<T>;
 }
 
@@ -108,7 +109,7 @@ const stripe: Billing = {
     return new Promise<Plan>(() => {});
   },
   async restore(email) {
-    if (!email) throw new Error('Podaj adres e-mail użyty przy zakupie.');
+    if (!email) throw new Error(tt('Podaj adres e-mail użyty przy zakupie.'));
     const back = location.href.split('#')[0].split('?')[0];
     await api('/api/restore', { method: 'POST', body: JSON.stringify({ email, returnUrl: back }) });
     return 'email-sent';
@@ -169,7 +170,7 @@ const native: Billing = {
   async purchase() {
     const P = await rc();
     const pkg = (await P.getOfferings()).current?.monthly;
-    if (!pkg) throw new Error('Sklep nie zwrócił oferty. Spróbuj ponownie za chwilę.');
+    if (!pkg) throw new Error(tt('Sklep nie zwrócił oferty. Spróbuj ponownie za chwilę.'));
     const r = await P.purchasePackage({ aPackage: pkg });
     return fromInfo(r.customerInfo);
   },

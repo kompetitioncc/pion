@@ -20,6 +20,13 @@ describe('beta gate', () => {
     expect(await (await get('/regulamin.html', html)).text()).toBe('file /regulamin.html');
   });
 
+  it('speaks English to non-Polish browsers and on English pages', async () => {
+    expect(await (await get('/app/', { ...html, 'accept-language': 'en-GB,en;q=0.9' })).text()).toMatch(/Invite code/);
+    expect(await (await get('/en/', html)).text()).toMatch(/lang="en"/);
+    expect(await (await get('/app/?lang=pl', { ...html, 'accept-language': 'de' })).text()).toMatch(/Kod zaproszenia/);
+    expect(await (await get('/en/terms.html', html)).text()).toBe('file /en/terms.html');
+  });
+
   it('an invite link sets the cookie and opens the app; a wrong code does not', async () => {
     const r = await get('/app/?kod=alfa-123');
     expect(r.status).toBe(303);

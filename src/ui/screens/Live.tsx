@@ -8,8 +8,9 @@ import { newId, saveSession } from '../../store/db';
 import { getVoice, recordUse, setVoice } from '../../store/prefs';
 import { Icon } from '../icons';
 import { drawPose } from '../overlay';
+import { tt, ttf, LOCALE } from '../../i18n';
 
-const PHASE = { rest: 'Gotowy', down: 'Opuszczanie', up: 'Podnoszenie' };
+const PHASE = { rest: tt('Gotowy'), down: tt('Opuszczanie'), up: tt('Podnoszenie') };
 
 export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
   const { go, toast } = useApp();
@@ -21,7 +22,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [st, setSt] = useState<LiveState | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState('Uruchamianie kamery');
+  const [loading, setLoading] = useState(tt('Uruchamianie kamery'));
   const [voice, setV] = useState(getVoice());
   const [ar, setAr] = useState('9/16');
   const voiceRef = useRef(voice);
@@ -37,12 +38,12 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
     let bestP = -1;
     (async () => {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Ta przeglądarka nie daje dostępu do kamery. Nagraj wideo i wgraj je z galerii.');
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error(tt('Ta przeglądarka nie daje dostępu do kamery. Nagraj wideo i wgraj je z galerii.'));
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         const v = video.current!;
         v.srcObject = stream;
         await v.play();
-        setLoading('Wczytywanie modelu ruchu');
+        setLoading(tt('Wczytywanie modelu ruchu'));
         const det = await loadDetector('lite');
         setLoading('');
         const c = canvas.current!;
@@ -83,7 +84,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
               bestP = -1;
               if (voiceRef.current && 'speechSynthesis' in window) {
                 const u = new SpeechSynthesisUtterance(String(count));
-                u.lang = 'pl-PL';
+                u.lang = LOCALE;
                 speechSynthesis.cancel();
                 speechSynthesis.speak(u);
               }
@@ -95,8 +96,8 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
         raf = requestAnimationFrame(tick);
       } catch (x) {
         const m = (x as Error).name === 'NotAllowedError'
-          ? 'Brak zgody na kamerę. Włącz ją w ustawieniach przeglądarki lub telefonu albo wgraj nagranie.'
-          : (x as Error).message || 'Nie udało się uruchomić kamery.';
+          ? tt('Brak zgody na kamerę. Włącz ją w ustawieniach przeglądarki lub telefonu albo wgraj nagranie.')
+          : (x as Error).message || tt('Nie udało się uruchomić kamery.');
         setErr(m);
       }
     })();
@@ -111,7 +112,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
   const finish = async () => {
     const a = an.current?.finish();
     if (!a || !a.reps.length) {
-      toast('Nie zarejestrowano żadnego powtórzenia');
+      toast(tt('Nie zarejestrowano żadnego powtórzenia'));
       return;
     }
     const id = newId();
@@ -132,7 +133,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
           <video ref={video} playsInline muted style={{ opacity: 0 }} />
           <canvas ref={canvas} />
           <div className="hud">
-            <span className="badge">{loading || (st?.pose ? 'Sylwetka wykryta' : 'Wejdź całym ciałem w kadr')}</span>
+            <span className="badge">{loading || (st?.pose ? tt('Sylwetka wykryta') : tt('Wejdź całym ciałem w kadr'))}</span>
           </div>
         </div>
         <div className="side">
@@ -140,12 +141,12 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
             <span className="n num">{st?.count ?? 0}</span>
             <div>
               <div className="phase">{st ? PHASE[st.phase] : '…'}</div>
-              <div className="lab">powtórzeń, ostatnie: {st?.lastRep ? `${st.lastRep.score}/100` : 'brak'}</div>
+              <div className="lab">{ttf('powtórzeń, ostatnie: {0}', st?.lastRep ? `${st.lastRep.score}/100` : tt('brak'))}</div>
             </div>
           </div>
           {err && <div className="err">{err}</div>}
           <div className="panel">
-            <h3 style={{ marginBottom: 6 }}>Ostatnie powtórzenie</h3>
+            <h3 style={{ marginBottom: 6 }}>{tt('Ostatnie powtórzenie')}</h3>
             {rules.length ? (
               <div className="checks">
                 {rules.map((r) => (
@@ -157,14 +158,13 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
                 ))}
               </div>
             ) : (
-              <p className="muted">Wykonaj pierwsze powtórzenie. Kolory na sylwetce pokazują ocenę na bieżąco.</p>
+              <p className="muted">{tt('Wykonaj pierwsze powtórzenie. Kolory na sylwetce pokazują ocenę na bieżąco.')}</p>
             )}
           </div>
           <div className="row">
             <button className="btn primary" onClick={finish}>
-              Zakończ serię
-            </button>
-            <button className="btn" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label="Przełącz kamerę">
+              {tt('Zakończ serię')}</button>
+            <button className="btn" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label={tt('Przełącz kamerę')}>
               <Icon.flip />
             </button>
             <label className="row small" style={{ gap: 8 }}>
@@ -177,8 +177,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
                 }}
                 style={{ width: 20, height: 20, accentColor: 'var(--plate)' }}
               />
-              Liczenie głosem
-            </label>
+              {tt('Liczenie głosem')}</label>
           </div>
           <p className="fine">{e.camera}</p>
         </div>

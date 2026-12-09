@@ -3,6 +3,7 @@
 // coaching standards and are deliberately tolerant: a "warn" is a cue, not a fault.
 import { angle, clamp, dist, incline, j, jm, js, lerp, mid, polar, sideOfLine } from './geometry';
 import type { Ctx, ExerciseId, Half, Pose, Pt, Seg, Side, Status, View } from './types';
+import { tt, ttf, DS } from '../i18n';
 
 export type Window = 'all' | 'first' | 'second' | 'turn' | 'edges';
 export type Agg = 'max' | 'min' | 'absmax' | 'median';
@@ -66,19 +67,19 @@ export interface ExerciseDef {
 
 export type Pattern = 'squat' | 'hinge' | 'single' | 'hpush' | 'vpush' | 'hpull' | 'vpull';
 export const PATTERNS: Record<Pattern, string> = {
-  squat: 'Przysiad',
-  hinge: 'Zawias biodrowy',
-  single: 'Jednonóż',
-  hpush: 'Wypychanie poziome',
-  vpush: 'Wypychanie pionowe',
-  hpull: 'Przyciąganie poziome',
-  vpull: 'Przyciąganie pionowe',
+  squat: tt('Przysiad'),
+  hinge: tt('Zawias biodrowy'),
+  single: tt('Jednonóż'),
+  hpush: tt('Wypychanie poziome'),
+  vpush: tt('Wypychanie pionowe'),
+  hpull: tt('Przyciąganie poziome'),
+  vpull: tt('Przyciąganie pionowe'),
 };
 
 const lo = (g: number, w: number) => (v: number): Status => (v <= g ? 'good' : v <= w ? 'warn' : 'bad');
 const hi = (g: number, w: number) => (v: number): Status => (v >= g ? 'good' : v >= w ? 'warn' : 'bad');
 const deg = (v: number) => `${Math.round(v)}°`;
-const sec = (v: number) => `${v.toFixed(1).replace('.', ',')} s`;
+const sec = (v: number) => `${v.toFixed(1).replace('.', DS)} s`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 const knee = (p: Pose, c: Ctx) => angle(js(p, 'hip', c), js(p, 'knee', c), js(p, 'ankle', c));
@@ -98,7 +99,7 @@ const near = (p: Pose, c: Ctx, joint: 'hip' | 'knee' | 'elbow', dy = -18): Pt =>
 
 const eccTempo = (g: number, w: number, what: string): RuleDef => ({
   id: 'tempo',
-  name: 'Kontrola opuszczania',
+  name: tt('Kontrola opuszczania'),
   views: ['side', 'front', 'oblique'],
   segs: [],
   weight: 0.6,
@@ -109,8 +110,8 @@ const eccTempo = (g: number, w: number, what: string): RuleDef => ({
   shown: sec,
   note: (s, v) =>
     s === 'good'
-      ? `Faza ekscentryczna ${sec(v)}: ${what} pod kontrolą.`
-      : `Opuszczanie trwa ${sec(v)}. Celuj w ${sec(g)} lub dłużej: wolniejsza faza ekscentryczna daje więcej kontroli i bodźca.`,
+      ? ttf('Faza ekscentryczna {0}: {1} pod kontrolą.', sec(v), what)
+      : ttf('Opuszczanie trwa {0}. Celuj w {1} lub dłużej: wolniejsza faza ekscentryczna daje więcej kontroli i bodźca.', sec(v), sec(g)),
 });
 
 /** Turn a list of [p, ...angles] keyframes into angles for progress p. */
@@ -165,12 +166,12 @@ function chain(anchor: Pt, lens: number[], thetas: number[], facing: 1 | -1): Pt
 const squat: ExerciseDef = {
   id: 'squat',
   pattern: 'squat',
-  name: 'Przysiad',
-  short: 'Przysiad ze sztangą, hantlami lub bez obciążenia',
+  name: tt('Przysiad'),
+  short: tt('Przysiad ze sztangą, hantlami lub bez obciążenia'),
   free: true,
   views: ['side', 'front'],
-  camera: 'Telefon na wysokości bioder, 2,5–3 m z boku. Całe ciało w kadrze, łącznie ze stopami.',
-  signalName: 'Wysokość bioder',
+  camera: tt('Telefon na wysokości bioder, 2,5–3 m z boku. Całe ciało w kadrze, łącznie ze stopami.'),
+  signalName: tt('Wysokość bioder'),
   signal: (p, c) => {
     const h = c.view === 'side' ? js(p, 'hip', c) : jm(p, 'hip');
     const a = c.view === 'side' ? js(p, 'ankle', c) : jm(p, 'ankle');
@@ -181,7 +182,7 @@ const squat: ExerciseDef = {
   qualify: 0.4,
   firstHalf: 'ecc',
   load: (p, c) => (c.view === 'side' ? js(p, 'hip', c) : jm(p, 'hip')),
-  loadName: 'biodra',
+  loadName: tt('biodra'),
   bodyShare: 0.88,
   usesLoad: true,
   labels: (p, c) =>
@@ -194,7 +195,7 @@ const squat: ExerciseDef = {
   rules: [
     {
       id: 'depth',
-      name: 'Głębokość',
+      name: tt('Głębokość'),
       views: ['side'],
       segs: ['thigh'],
       weight: 1.2,
@@ -206,19 +207,19 @@ const squat: ExerciseDef = {
         return Math.atan2(k.y - h.y, Math.abs(k.x - h.x) || 1e-6) * (180 / Math.PI);
       },
       grade: lo(4, 18),
-      shown: (v) => (v > 0 ? `udo ${deg(v)} nad poziomem` : `udo ${deg(-v)} pod poziomem`),
+      shown: (v) => (v > 0 ? ttf('udo {0} nad poziomem', deg(v)) : ttf('udo {0} pod poziomem', deg(-v))),
       note: (s, v) =>
         s === 'good'
           ? v <= 0
-            ? 'Biodra schodzą poniżej linii kolan: pełna głębokość.'
-            : 'Udo w poziomie: przysiad do równoległej.'
+            ? tt('Biodra schodzą poniżej linii kolan: pełna głębokość.')
+            : tt('Udo w poziomie: przysiad do równoległej.')
           : s === 'warn'
-            ? `Udo zatrzymuje się ${deg(v)} nad poziomem. Zejdź kilka centymetrów niżej, jeśli mobilność pozwala.`
-            : `Płytki przysiad: udo ${deg(v)} nad poziomem. Zmniejsz ciężar i pracuj w pełnym zakresie.`,
+            ? ttf('Udo zatrzymuje się {0} nad poziomem. Zejdź kilka centymetrów niżej, jeśli mobilność pozwala.', deg(v))
+            : ttf('Płytki przysiad: udo {0} nad poziomem. Zmniejsz ciężar i pracuj w pełnym zakresie.', deg(v)),
     },
     {
       id: 'depth-front',
-      name: 'Głębokość',
+      name: tt('Głębokość'),
       views: ['front', 'oblique'],
       segs: ['thigh'],
       weight: 1.2,
@@ -226,15 +227,15 @@ const squat: ExerciseDef = {
       agg: 'min',
       measure: (p, c) => (jm(p, 'ankle').y - jm(p, 'hip').y) / c.legLen,
       grade: lo(0.6, 0.72),
-      shown: (v) => `biodra na ${pct(v)} wysokości`,
+      shown: (v) => ttf('biodra na {0} wysokości', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Zejście na pełną głębokość.'
-          : 'Za płytko. Z tego ujęcia głębokość jest szacunkowa: dla pewności nagraj serię z boku.',
+          ? tt('Zejście na pełną głębokość.')
+          : tt('Za płytko. Z tego ujęcia głębokość jest szacunkowa: dla pewności nagraj serię z boku.'),
     },
     {
       id: 'torso',
-      name: 'Tułów a piszczele',
+      name: tt('Tułów a piszczele'),
       views: ['side'],
       segs: ['trunk'],
       weight: 1,
@@ -246,12 +247,12 @@ const squat: ExerciseDef = {
       shown: (v) => `+${Math.max(0, Math.round(v))}°`,
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów i piszczele pracują niemal równolegle.'
-          : `Tułów pochyla się o ${Math.round(v)}° bardziej niż piszczele: klatka opada. Napnij górę pleców i prowadź łokcie pod gryf. Przy przysiadzie z nisko położoną sztangą większy skłon jest naturalny.`,
+          ? tt('Tułów i piszczele pracują niemal równolegle.')
+          : ttf('Tułów pochyla się o {0}° bardziej niż piszczele: klatka opada. Napnij górę pleców i prowadź łokcie pod gryf. Przy przysiadzie z nisko położoną sztangą większy skłon jest naturalny.', Math.round(v)),
     },
     {
       id: 'heels',
-      name: 'Pięty na podłodze',
+      name: tt('Pięty na podłodze'),
       views: ['side'],
       segs: ['foot'],
       weight: 0.9,
@@ -275,15 +276,15 @@ const squat: ExerciseDef = {
       },
       // 8% of the shin is ~3 cm: below that a phone clip can't tell a lift from landmark jitter
       grade: lo(0.08, 0.14),
-      shown: (v) => (v <= 0.08 ? 'pięty na ziemi' : `pięta w górę o ${pct(v)} goleni`),
+      shown: (v) => (v <= 0.08 ? tt('pięty na ziemi') : ttf('pięta w górę o {0} goleni', pct(v))),
       note: (s) =>
         s === 'good'
-          ? 'Ciężar na całej stopie, pięty zostają na ziemi.'
-          : 'Pięty odrywają się od podłogi. Przenieś ciężar na środek stopy; jeśli brakuje mobilności w stawie skokowym, podłóż niskie podkładki pod pięty.',
+          ? tt('Ciężar na całej stopie, pięty zostają na ziemi.')
+          : tt('Pięty odrywają się od podłogi. Przenieś ciężar na środek stopy; jeśli brakuje mobilności w stawie skokowym, podłóż niskie podkładki pod pięty.'),
     },
     {
       id: 'valgus',
-      name: 'Kolana nad stopami',
+      name: tt('Kolana nad stopami'),
       views: ['front'],
       segs: ['thigh', 'shin'],
       weight: 1.2,
@@ -296,15 +297,15 @@ const squat: ExerciseDef = {
         return k / a;
       },
       grade: hi(0.9, 0.76),
-      shown: (v) => `rozstaw kolan ${pct(v)} stóp`,
+      shown: (v) => ttf('rozstaw kolan {0} stóp', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Kolana idą w linii stóp.'
-          : 'Kolana uciekają do środka przy wstawaniu (koślawienie). Myśl o „rozsuwaniu podłogi” stopami i wypychaniu kolan na zewnątrz.',
+          ? tt('Kolana idą w linii stóp.')
+          : tt('Kolana uciekają do środka przy wstawaniu (koślawienie). Myśl o „rozsuwaniu podłogi” stopami i wypychaniu kolan na zewnątrz.'),
     },
     {
       id: 'shift',
-      name: 'Symetria',
+      name: tt('Symetria'),
       views: ['front'],
       segs: ['trunk'],
       weight: 0.8,
@@ -316,13 +317,13 @@ const squat: ExerciseDef = {
         return Math.abs(jm(p, 'hip').x - jm(p, 'ankle').x) / hw;
       },
       grade: lo(0.16, 0.3),
-      shown: (v) => `przesunięcie ${pct(v)} szer. bioder`,
+      shown: (v) => ttf('przesunięcie {0} szer. bioder', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Biodra zostają nad środkiem stóp.'
-          : 'Biodra uciekają w bok. Sprawdź, czy jedna strona nie przejmuje pracy; pomaga trening jednonóż.',
+          ? tt('Biodra zostają nad środkiem stóp.')
+          : tt('Biodra uciekają w bok. Sprawdź, czy jedna strona nie przejmuje pracy; pomaga trening jednonóż.'),
     },
-    eccTempo(0.8, 0.5, 'zejście'),
+    eccTempo(0.8, 0.5, tt('zejście')),
   ],
   ghost: {
     views: ['side'],
@@ -337,19 +338,19 @@ const squat: ExerciseDef = {
 const rdl: ExerciseDef = {
   id: 'rdl',
   pattern: 'hinge',
-  name: 'Martwy ciąg rumuński',
-  short: 'Zawias biodrowy ze sztangą lub hantlami',
+  name: tt('Martwy ciąg rumuński'),
+  short: tt('Zawias biodrowy ze sztangą lub hantlami'),
   free: false,
   views: ['side'],
-  camera: 'Kamera dokładnie z boku, na wysokości bioder. Widoczne stopy, kolana i głowa.',
-  signalName: 'Kąt biodra',
+  camera: tt('Kamera dokładnie z boku, na wysokości bioder. Widoczne stopy, kolana i głowa.'),
+  signalName: tt('Kąt biodra'),
   signal: hipA,
   start: 172,
   turn: 95,
   qualify: 0.45,
   firstHalf: 'ecc',
   load: (p, c) => js(p, 'wrist', c),
-  loadName: 'ciężar (nadgarstki)',
+  loadName: tt('ciężar (nadgarstki)'),
   bodyShare: 0.5,
   usesLoad: true,
   labels: (p, c) => [
@@ -359,7 +360,7 @@ const rdl: ExerciseDef = {
   rules: [
     {
       id: 'hinge',
-      name: 'Zakres zawiasu',
+      name: tt('Zakres zawiasu'),
       views: ['side'],
       segs: ['trunk'],
       weight: 1,
@@ -370,12 +371,12 @@ const rdl: ExerciseDef = {
       shown: (v) => `biodro ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? `Pełny zawias: biodro zgięte do ${deg(v)}.`
-          : `Krótki zakres (biodro ${deg(v)}). Odsuń biodra dalej w tył; schodź tak nisko, jak pozwala napięcie z tyłu ud przy prostych plecach.`,
+          ? ttf('Pełny zawias: biodro zgięte do {0}.', deg(v))
+          : ttf('Krótki zakres (biodro {0}). Odsuń biodra dalej w tył; schodź tak nisko, jak pozwala napięcie z tyłu ud przy prostych plecach.', deg(v)),
     },
     {
       id: 'knees',
-      name: 'Ugięcie kolan',
+      name: tt('Ugięcie kolan'),
       views: ['side'],
       segs: ['thigh', 'shin'],
       weight: 1,
@@ -386,14 +387,14 @@ const rdl: ExerciseDef = {
       shown: (v) => `kolano ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Kolana lekko ugięte i stałe, praca idzie z bioder.'
+          ? tt('Kolana lekko ugięte i stałe, praca idzie z bioder.')
           : v < 138
-            ? `Kolana zginają się do ${deg(v)}: ruch zamienia się w przysiad. Ustaw lekkie ugięcie na starcie i nie zmieniaj go.`
-            : 'Kolana całkowicie zablokowane. Zostaw lekkie ugięcie, żeby odciążyć tył kolan.',
+            ? ttf('Kolana zginają się do {0}: ruch zamienia się w przysiad. Ustaw lekkie ugięcie na starcie i nie zmieniaj go.', deg(v))
+            : tt('Kolana całkowicie zablokowane. Zostaw lekkie ugięcie, żeby odciążyć tył kolan.'),
     },
     {
       id: 'path',
-      name: 'Ciężar przy nogach',
+      name: tt('Ciężar przy nogach'),
       views: ['side'],
       segs: ['forearm', 'upperarm'],
       weight: 1,
@@ -402,15 +403,15 @@ const rdl: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => Math.abs(js(p, 'wrist', c).x - midfoot(p, c).x) / c.legLen,
       grade: lo(0.14, 0.24),
-      shown: (v) => `${pct(v)} dł. nogi od śródstopia`,
+      shown: (v) => ttf('{0} dł. nogi od śródstopia', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Ciężar jedzie blisko nóg, nad środkiem stopy.'
-          : 'Ciężar odjeżdża od nóg i obciąża dolny odcinek pleców. Ściągnij łopatki i „przeciągaj” gryf po udach.',
+          ? tt('Ciężar jedzie blisko nóg, nad środkiem stopy.')
+          : tt('Ciężar odjeżdża od nóg i obciąża dolny odcinek pleców. Ściągnij łopatki i „przeciągaj” gryf po udach.'),
     },
     {
       id: 'neck',
-      name: 'Głowa w linii',
+      name: tt('Głowa w linii'),
       views: ['side'],
       segs: ['head'],
       weight: 0.5,
@@ -426,12 +427,12 @@ const rdl: ExerciseDef = {
       shown: (v) => `odchylenie ${deg(v)}`,
       note: (s) =>
         s === 'good'
-          ? 'Szyja w przedłużeniu tułowia.'
-          : 'Głowa zadarta do lustra. Patrz w podłogę ok. 2 m przed sobą, broda lekko schowana.',
+          ? tt('Szyja w przedłużeniu tułowia.')
+          : tt('Głowa zadarta do lustra. Patrz w podłogę ok. 2 m przed sobą, broda lekko schowana.'),
     },
     {
       id: 'lockout',
-      name: 'Wyprost na górze',
+      name: tt('Wyprost na górze'),
       views: ['side'],
       segs: ['trunk', 'thigh'],
       weight: 0.6,
@@ -442,8 +443,8 @@ const rdl: ExerciseDef = {
       shown: (v) => `biodro ${deg(v)}`,
       note: (s) =>
         s === 'good'
-          ? 'Pełny wyprost bioder między powtórzeniami.'
-          : 'Biodra nie dochodzą do pełnego wyprostu. Na górze napnij pośladki, bez odchylania tułowia w tył.',
+          ? tt('Pełny wyprost bioder między powtórzeniami.')
+          : tt('Biodra nie dochodzą do pełnego wyprostu. Na górze napnij pośladki, bez odchylania tułowia w tył.'),
     },
     eccTempo(1.2, 0.7, 'opuszczanie'),
   ],
@@ -470,19 +471,19 @@ const barHeight = (p: Pose, c: Ctx) => (c.legLen > 0 ? (js(p, 'ankle', c).y - js
 const deadlift: ExerciseDef = {
   id: 'deadlift',
   pattern: 'hinge',
-  name: 'Martwy ciąg',
-  short: 'Klasyczny, sztanga z podłogi',
+  name: tt('Martwy ciąg'),
+  short: tt('Klasyczny, sztanga z podłogi'),
   free: false,
   views: ['side', 'oblique'],
-  camera: 'Kamera z boku, lekko z przodu (ok. 30–45°), żeby talerz nie zasłaniał nóg i rąk. Telefon na wysokości kolan, 3–4 m od sztangi, cała sylwetka z głową w kadrze.',
-  signalName: 'Wysokość sztangi',
+  camera: tt('Kamera z boku, lekko z przodu (ok. 30–45°), żeby talerz nie zasłaniał nóg i rąk. Telefon na wysokości kolan, 3–4 m od sztangi, cała sylwetka z głową w kadrze.'),
+  signalName: tt('Wysokość sztangi'),
   signal: barHeight,
   start: 0.25,
   turn: 0.88,
   qualify: 0.55,
   firstHalf: 'con',
   load: (p, c) => js(p, 'wrist', c),
-  loadName: 'sztanga (dłonie)',
+  loadName: tt('sztanga (dłonie)'),
   bodyShare: 0.4,
   usesLoad: true,
   labels: (p, c) => [
@@ -492,7 +493,7 @@ const deadlift: ExerciseDef = {
   rules: [
     {
       id: 'path',
-      name: 'Sztanga nad śródstopiem',
+      name: tt('Sztanga nad śródstopiem'),
       views: ['side'],
       segs: ['forearm', 'upperarm'],
       weight: 1,
@@ -501,15 +502,15 @@ const deadlift: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => Math.abs(js(p, 'wrist', c).x - midfoot(p, c).x) / c.legLen,
       grade: lo(0.13, 0.22),
-      shown: (v) => `${pct(v)} dł. nogi od śródstopia`,
+      shown: (v) => ttf('{0} dł. nogi od śródstopia', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Sztanga jedzie pionowo, blisko nóg, nad środkiem stopy.'
-          : 'Sztanga odjeżdża od nóg. Przed ruchem „złam” gryf w dłoniach, ściągnij łopatki i prowadź sztangę po goleniach i udach.',
+          ? tt('Sztanga jedzie pionowo, blisko nóg, nad środkiem stopy.')
+          : tt('Sztanga odjeżdża od nóg. Przed ruchem „złam” gryf w dłoniach, ściągnij łopatki i prowadź sztangę po goleniach i udach.'),
     },
     {
       id: 'hips',
-      name: 'Biodra i klatka razem',
+      name: tt('Biodra i klatka razem'),
       views: ['side', 'oblique'],
       segs: ['thigh', 'trunk'],
       weight: 0.9,
@@ -522,15 +523,15 @@ const deadlift: ExerciseDef = {
         return trunk(p, c) - trunk(ref, c);
       },
       grade: lo(5, 10),
-      shown: (v) => `plecy pochylone o ${deg(Math.max(0, v))}`,
+      shown: (v) => ttf('plecy pochylone o {0}', deg(Math.max(0, v))),
       note: (s) =>
         s === 'good'
-          ? 'Biodra i klatka idą w górę razem, plecy trzymają kąt do kolan.'
-          : 'Biodra uciekają w górę szybciej niż klatka i ciąg przechodzi na plecy. Przed oderwaniem napnij najszersze i „pchaj podłogę” nogami.',
+          ? tt('Biodra i klatka idą w górę razem, plecy trzymają kąt do kolan.')
+          : tt('Biodra uciekają w górę szybciej niż klatka i ciąg przechodzi na plecy. Przed oderwaniem napnij najszersze i „pchaj podłogę” nogami.'),
     },
     {
       id: 'lockout',
-      name: 'Pełny wyprost',
+      name: tt('Pełny wyprost'),
       views: ['side', 'oblique'],
       segs: ['trunk', 'thigh'],
       weight: 0.7,
@@ -541,12 +542,12 @@ const deadlift: ExerciseDef = {
       shown: (v) => `biodro ${deg(v)}`,
       note: (s) =>
         s === 'good'
-          ? 'Pełny wyprost bioder i kolan na górze.'
-          : 'Na górze brakuje wyprostu bioder. Dokończ ruch pośladkami, aż staniesz prosto.',
+          ? tt('Pełny wyprost bioder i kolan na górze.')
+          : tt('Na górze brakuje wyprostu bioder. Dokończ ruch pośladkami, aż staniesz prosto.'),
     },
     {
       id: 'lean',
-      name: 'Bez odchylania na górze',
+      name: tt('Bez odchylania na górze'),
       views: ['side'],
       segs: ['trunk'],
       weight: 0.6,
@@ -554,15 +555,15 @@ const deadlift: ExerciseDef = {
       agg: 'min',
       measure: trunk,
       grade: (v) => (v >= -7 ? 'good' : v >= -15 ? 'warn' : 'bad'),
-      shown: (v) => `tułów ${deg(-Math.min(0, v))} za pionem`,
+      shown: (v) => ttf('tułów {0} za pionem', deg(-Math.min(0, v))),
       note: (s) =>
         s === 'good'
-          ? 'Na górze stoisz prosto, bez przeprostu w lędźwiach.'
-          : 'Odchylasz się za pion na górze. Zatrzymaj ruch w pozycji stojącej, napinając pośladki i brzuch.',
+          ? tt('Na górze stoisz prosto, bez przeprostu w lędźwiach.')
+          : tt('Odchylasz się za pion na górze. Zatrzymaj ruch w pozycji stojącej, napinając pośladki i brzuch.'),
     },
     {
       id: 'neck',
-      name: 'Głowa w linii',
+      name: tt('Głowa w linii'),
       views: ['side'],
       segs: ['head'],
       weight: 0.4,
@@ -573,7 +574,7 @@ const deadlift: ExerciseDef = {
       grade: lo(30, 45),
       shown: (v) => `odchylenie ${deg(v)}`,
       note: (s) =>
-        s === 'good' ? 'Szyja w przedłużeniu tułowia.' : 'Głowa mocno zadarta. Wzrok w podłogę kilka metrów przed sobą.',
+        s === 'good' ? tt('Szyja w przedłużeniu tułowia.') : tt('Głowa mocno zadarta. Wzrok w podłogę kilka metrów przed sobą.'),
     },
     eccTempo(0.9, 0.5, 'opuszczanie'),
   ],
@@ -598,19 +599,19 @@ const pushup: ExerciseDef = {
   id: 'pushup',
   pattern: 'hpush',
   facingOf: (p, s) => j(p, 'shoulder', s).x - j(p, 'ankle', s).x,
-  name: 'Pompka',
-  short: 'Klasyczna pompka na dłoniach',
+  name: tt('Pompka'),
+  short: tt('Klasyczna pompka na dłoniach'),
   free: true,
   views: ['side'],
-  camera: 'Telefon na podłodze, 2 m z boku. Widoczne całe ciało od dłoni do stóp.',
-  signalName: 'Kąt łokcia',
+  camera: tt('Telefon na podłodze, 2 m z boku. Widoczne całe ciało od dłoni do stóp.'),
+  signalName: tt('Kąt łokcia'),
   signal: elbow,
   start: 165,
   turn: 85,
   qualify: 0.45,
   firstHalf: 'ecc',
   load: (p, c) => js(p, 'shoulder', c),
-  loadName: 'barki',
+  loadName: tt('barki'),
   bodyShare: 0.64,
   usesLoad: false,
   labels: (p, c) => [
@@ -620,7 +621,7 @@ const pushup: ExerciseDef = {
   rules: [
     {
       id: 'depth',
-      name: 'Głębokość',
+      name: tt('Głębokość'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 1.2,
@@ -628,15 +629,15 @@ const pushup: ExerciseDef = {
       agg: 'min',
       measure: elbow,
       grade: lo(92, 110),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? `Klatka schodzi nisko, łokieć ${deg(v)}.`
-          : `Łokieć zgina się tylko do ${deg(v)}. Schodź, aż klatka będzie kilka centymetrów nad podłogą; jeśli brakuje siły, oprzyj dłonie wyżej.`,
+          ? ttf('Klatka schodzi nisko, łokieć {0}.', deg(v))
+          : ttf('Łokieć zgina się tylko do {0}. Schodź, aż klatka będzie kilka centymetrów nad podłogą; jeśli brakuje siły, oprzyj dłonie wyżej.', deg(v)),
     },
     {
       id: 'line',
-      name: 'Linia ciała',
+      name: tt('Linia ciała'),
       views: ['side'],
       segs: ['trunk', 'thigh'],
       weight: 1.2,
@@ -649,17 +650,17 @@ const pushup: ExerciseDef = {
         return sideOfLine(sh, an, hp) > 0 ? dev : -dev;
       },
       grade: (v) => lo(10, 18)(Math.abs(v)),
-      shown: (v) => `${v > 0 ? 'opad' : 'uniesienie'} ${deg(Math.abs(v))}`,
+      shown: (v) => `${v > 0 ? tt('opad') : tt('uniesienie')} ${deg(Math.abs(v))}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Ciało w jednej linii od barków do kostek.'
+          ? tt('Ciało w jednej linii od barków do kostek.')
           : v > 0
-            ? `Biodra opadają (${deg(Math.abs(v))} od linii). Napnij brzuch i pośladki, jakbyś trzymał deskę.`
-            : `Biodra za wysoko (${deg(Math.abs(v))} od linii). Opuść je do linii barków i kostek.`,
+            ? ttf('Biodra opadają ({0} od linii). Napnij brzuch i pośladki, jakbyś trzymał deskę.', deg(Math.abs(v)))
+            : ttf('Biodra za wysoko ({0} od linii). Opuść je do linii barków i kostek.', deg(Math.abs(v))),
     },
     {
       id: 'lockout',
-      name: 'Wyprost na górze',
+      name: tt('Wyprost na górze'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 0.6,
@@ -667,9 +668,9 @@ const pushup: ExerciseDef = {
       agg: 'max',
       measure: elbow,
       grade: hi(158, 146),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s) =>
-        s === 'good' ? 'Pełny wyprost rąk w każdym powtórzeniu.' : 'Ręce nie prostują się do końca. Dokończ każde powtórzenie na górze.',
+        s === 'good' ? tt('Pełny wyprost rąk w każdym powtórzeniu.') : tt('Ręce nie prostują się do końca. Dokończ każde powtórzenie na górze.'),
     },
     eccTempo(0.8, 0.5, 'opuszczanie'),
   ],
@@ -695,19 +696,19 @@ const ohpArm = (p: Pose, s: 0 | 1) => {
 const ohp: ExerciseDef = {
   id: 'ohp',
   pattern: 'vpush',
-  name: 'Wyciskanie nad głowę',
-  short: 'Stojąc, sztanga lub hantle',
+  name: tt('Wyciskanie nad głowę'),
+  short: tt('Stojąc, sztanga lub hantle'),
   free: false,
   views: ['front', 'side'],
-  camera: 'Najlepiej dwa nagrania: z przodu (symetria rąk) i z boku (tułów, tor ciężaru). Kamera na wysokości klatki.',
-  signalName: 'Wysokość dłoni',
+  camera: tt('Najlepiej dwa nagrania: z przodu (symetria rąk) i z boku (tułów, tor ciężaru). Kamera na wysokości klatki.'),
+  signalName: tt('Wysokość dłoni'),
   signal: (p, c) => (c.view === 'side' ? ohpArm(p, c.side) : (ohpArm(p, 0) + ohpArm(p, 1)) / 2),
   start: 0.12,
   turn: 0.9,
   qualify: 0.55,
   firstHalf: 'con',
   load: (p, c) => (c.view === 'side' ? js(p, 'wrist', c) : jm(p, 'wrist')),
-  loadName: 'ciężar (dłonie)',
+  loadName: tt('ciężar (dłonie)'),
   bodyShare: 0.1,
   usesLoad: true,
   labels: (p, c) =>
@@ -720,7 +721,7 @@ const ohp: ExerciseDef = {
   rules: [
     {
       id: 'lockout',
-      name: 'Wyprost łokci',
+      name: tt('Wyprost łokci'),
       views: ['front', 'side', 'oblique'],
       segs: ['upperarm', 'forearm'],
       weight: 1,
@@ -728,15 +729,15 @@ const ohp: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => (c.view === 'side' ? elbow(p, c) : Math.min(elbowS(p, 0), elbowS(p, 1))),
       grade: hi(160, 146),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? 'Pełny wyprost nad głową.'
-          : `Ręce zatrzymują się przy ${deg(v)}. Dociśnij ciężar do pełnego wyprostu, głowa „przechodzi” pod ramionami.`,
+          ? tt('Pełny wyprost nad głową.')
+          : ttf('Ręce zatrzymują się przy {0}. Dociśnij ciężar do pełnego wyprostu, głowa „przechodzi” pod ramionami.', deg(v)),
     },
     {
       id: 'symmetry',
-      name: 'Symetria rąk',
+      name: tt('Symetria rąk'),
       views: ['front'],
       segs: ['upperarm', 'forearm'],
       weight: 0.9,
@@ -744,15 +745,15 @@ const ohp: ExerciseDef = {
       agg: 'max',
       measure: (p) => Math.abs(elbowS(p, 0) - elbowS(p, 1)),
       grade: lo(8, 15),
-      shown: (v) => `różnica ${deg(v)}`,
+      shown: (v) => ttf('różnica {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? 'Obie ręce prostują się tak samo.'
-          : `Różnica wyprostu łokci między stronami: ${deg(v)}. Jedna ręka kończy ruch wcześniej; sprawdź, czy ciężar nie przechyla się na mocniejszą stronę.`,
+          ? tt('Obie ręce prostują się tak samo.')
+          : ttf('Różnica wyprostu łokci między stronami: {0}. Jedna ręka kończy ruch wcześniej; sprawdź, czy ciężar nie przechyla się na mocniejszą stronę.', deg(v)),
     },
     {
       id: 'forearm',
-      name: 'Przedramiona w pionie',
+      name: tt('Przedramiona w pionie'),
       views: ['front'],
       segs: ['forearm'],
       weight: 1,
@@ -771,12 +772,12 @@ const ohp: ExerciseDef = {
       shown: (v) => `odchylenie ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Przedramiona pionowo pod ciężarem przez cały ruch.'
-          : `Przedramiona odchylają się o ${deg(v)} od pionu. Trzymaj nadgarstki dokładnie nad łokciami, wtedy siła idzie prosto w górę.`,
+          ? tt('Przedramiona pionowo pod ciężarem przez cały ruch.')
+          : ttf('Przedramiona odchylają się o {0} od pionu. Trzymaj nadgarstki dokładnie nad łokciami, wtedy siła idzie prosto w górę.', deg(v)),
     },
     {
       id: 'variant',
-      name: 'Wariant dolnej pozycji',
+      name: tt('Wariant dolnej pozycji'),
       views: ['front'],
       segs: [],
       weight: 0,
@@ -788,15 +789,15 @@ const ohp: ExerciseDef = {
         return (jm(p, 'elbow').y - jm(p, 'shoulder').y) / ua;
       },
       grade: () => 'good',
-      shown: (v) => (v > 0.35 ? 'łokcie poniżej barków' : 'łokcie na wysokości barków'),
+      shown: (v) => (v > 0.35 ? tt('łokcie poniżej barków') : tt('łokcie na wysokości barków')),
       note: (_s, v) =>
         v > 0.35
-          ? 'Głęboki wariant: łokcie schodzą poniżej barków. To poprawna odmiana, większy zakres dla barków.'
-          : 'Krótszy wariant: łokcie zatrzymują się na wysokości barków. To poprawna odmiana, mniej obciąża stawy barkowe.',
+          ? tt('Głęboki wariant: łokcie schodzą poniżej barków. To poprawna odmiana, większy zakres dla barków.')
+          : tt('Krótszy wariant: łokcie zatrzymują się na wysokości barków. To poprawna odmiana, mniej obciąża stawy barkowe.'),
     },
     {
       id: 'lean',
-      name: 'Tułów stabilny',
+      name: tt('Tułów stabilny'),
       views: ['side'],
       segs: ['trunk'],
       weight: 1.1,
@@ -808,12 +809,12 @@ const ohp: ExerciseDef = {
       shown: (v) => `odchylenie ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów pionowo, bez nadmiernego wygięcia w lędźwiach.'
-          : `Tułów odchyla się w tył o ${deg(v)}, lędźwie przejmują pracę. Napnij pośladki i brzuch, żebra w dół.`,
+          ? tt('Tułów pionowo, bez nadmiernego wygięcia w lędźwiach.')
+          : ttf('Tułów odchyla się w tył o {0}, lędźwie przejmują pracę. Napnij pośladki i brzuch, żebra w dół.', deg(v)),
     },
     {
       id: 'path',
-      name: 'Tor nad środkiem stopy',
+      name: tt('Tor nad środkiem stopy'),
       views: ['side'],
       segs: ['forearm'],
       weight: 0.8,
@@ -821,15 +822,15 @@ const ohp: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => Math.abs(js(p, 'wrist', c).x - midfoot(p, c).x) / (armLen(p, c.side) || 1),
       grade: lo(0.2, 0.34),
-      shown: (v) => `${pct(v)} dł. ręki od pionu`,
+      shown: (v) => ttf('{0} dł. ręki od pionu', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Na górze ciężar stoi nad środkiem stopy.'
-          : 'Na górze ciężar jest przed linią środka stopy. Przesuń go nad głowę, w linię barków i bioder.',
+          ? tt('Na górze ciężar stoi nad środkiem stopy.')
+          : tt('Na górze ciężar jest przed linią środka stopy. Przesuń go nad głowę, w linię barków i bioder.'),
     },
     {
       id: 'legs',
-      name: 'Bez pomocy nóg',
+      name: tt('Bez pomocy nóg'),
       views: ['front', 'side', 'oblique'],
       segs: ['thigh', 'shin'],
       weight: 0.7,
@@ -841,10 +842,10 @@ const ohp: ExerciseDef = {
       shown: (v) => `kolano ${deg(v)}`,
       note: (s) =>
         s === 'good'
-          ? 'Nogi proste, pracują tylko ręce i barki.'
-          : 'Kolana się uginają, nogi pomagają wypchnąć ciężar (push press). Jeśli to ma być ścisłe wyciskanie, zablokuj kolana.',
+          ? tt('Nogi proste, pracują tylko ręce i barki.')
+          : tt('Kolana się uginają, nogi pomagają wypchnąć ciężar (push press). Jeśli to ma być ścisłe wyciskanie, zablokuj kolana.'),
     },
-    eccTempo(1.2, 0.8, 'opuszczanie ciężaru'),
+    eccTempo(1.2, 0.8, tt('opuszczanie ciężaru')),
   ],
   ghost: {
     views: ['front'],
@@ -863,19 +864,19 @@ const frontKnee = (p: Pose): 0 | 1 => (kneeS(p, 0) <= kneeS(p, 1) ? 0 : 1);
 const lunge: ExerciseDef = {
   id: 'lunge',
   pattern: 'single',
-  name: 'Wykrok',
-  short: 'Wykrok w przód, w tył lub w miejscu',
+  name: tt('Wykrok'),
+  short: tt('Wykrok w przód, w tył lub w miejscu'),
   free: false,
   views: ['side', 'front'],
-  camera: 'Kamera z boku, na wysokości bioder, tak by obie nogi były widoczne w kroku.',
-  signalName: 'Kąt przedniego kolana',
+  camera: tt('Kamera z boku, na wysokości bioder, tak by obie nogi były widoczne w kroku.'),
+  signalName: tt('Kąt przedniego kolana'),
   signal: (p) => Math.min(kneeS(p, 0), kneeS(p, 1)),
   start: 168,
   turn: 92,
   qualify: 0.45,
   firstHalf: 'ecc',
   load: (p) => jm(p, 'hip'),
-  loadName: 'biodra',
+  loadName: tt('biodra'),
   bodyShare: 0.88,
   usesLoad: true,
   labels: (p) => {
@@ -886,7 +887,7 @@ const lunge: ExerciseDef = {
   rules: [
     {
       id: 'depth',
-      name: 'Głębokość',
+      name: tt('Głębokość'),
       views: ['side', 'front', 'oblique'],
       segs: ['thigh', 'shin'],
       weight: 1.1,
@@ -894,15 +895,15 @@ const lunge: ExerciseDef = {
       agg: 'min',
       measure: (p) => Math.min(kneeS(p, 0), kneeS(p, 1)),
       grade: lo(100, 116),
-      shown: (v) => `przednie kolano ${deg(v)}`,
+      shown: (v) => ttf('przednie kolano {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? `Pełne zejście, przednie kolano ${deg(v)}.`
-          : `Przednie kolano zgina się tylko do ${deg(v)}. Opuść tylne kolano niemal do podłogi.`,
+          ? ttf('Pełne zejście, przednie kolano {0}.', deg(v))
+          : ttf('Przednie kolano zgina się tylko do {0}. Opuść tylne kolano niemal do podłogi.', deg(v)),
     },
     {
       id: 'torso',
-      name: 'Tułów w pionie',
+      name: tt('Tułów w pionie'),
       views: ['side'],
       segs: ['trunk'],
       weight: 0.9,
@@ -914,12 +915,12 @@ const lunge: ExerciseDef = {
       shown: (v) => `pochylenie ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów prosto nad biodrami.'
-          : `Tułów pochyla się o ${deg(v)}. Jeśli to nie jest celowy wariant na pośladki, trzymaj klatkę wysoko i schodź pionowo w dół.`,
+          ? tt('Tułów prosto nad biodrami.')
+          : ttf('Tułów pochyla się o {0}. Jeśli to nie jest celowy wariant na pośladki, trzymaj klatkę wysoko i schodź pionowo w dół.', deg(v)),
     },
     {
       id: 'knee-track',
-      name: 'Kolano nad stopą',
+      name: tt('Kolano nad stopą'),
       views: ['front'],
       segs: ['thigh', 'shin'],
       weight: 1,
@@ -932,11 +933,11 @@ const lunge: ExerciseDef = {
         return Math.abs(j(p, 'knee', s).x - j(p, 'ankle', s).x) / hw;
       },
       grade: lo(0.22, 0.36),
-      shown: (v) => `${pct(v)} szer. bioder`,
+      shown: (v) => ttf('{0} szer. bioder', pct(v)),
       note: (s) =>
-        s === 'good' ? 'Przednie kolano prowadzone nad stopą.' : 'Przednie kolano ucieka w bok. Prowadź je w linii drugiego palca stopy.',
+        s === 'good' ? tt('Przednie kolano prowadzone nad stopą.') : tt('Przednie kolano ucieka w bok. Prowadź je w linii drugiego palca stopy.'),
     },
-    eccTempo(0.8, 0.5, 'zejście'),
+    eccTempo(0.8, 0.5, tt('zejście')),
   ],
 };
 
@@ -949,15 +950,15 @@ const frontsquat: ExerciseDef = {
   ...squat,
   id: 'frontsquat',
   pattern: 'squat',
-  name: 'Przysiad przedni',
-  short: 'Sztanga z przodu, na barkach',
+  name: tt('Przysiad przedni'),
+  short: tt('Sztanga z przodu, na barkach'),
   free: false,
-  camera: 'Telefon na wysokości bioder, 2,5–3 m z boku. Całe ciało w kadrze, łokcie widoczne.',
+  camera: tt('Telefon na wysokości bioder, 2,5–3 m z boku. Całe ciało w kadrze, łokcie widoczne.'),
   rules: [
     ...squat.rules.filter((r) => r.id !== 'torso'),
     {
       id: 'torso',
-      name: 'Tułów pionowo',
+      name: tt('Tułów pionowo'),
       views: ['side'],
       segs: ['trunk'],
       weight: 1,
@@ -969,12 +970,12 @@ const frontsquat: ExerciseDef = {
       shown: (v) => `+${Math.max(0, Math.round(v))}°`,
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów stoi wyżej niż piszczele: sztanga zostaje nad środkiem stopy.'
-          : `Tułów pochyla się o ${Math.round(v)}° bardziej niż piszczele i sztanga zaczyna zjeżdżać z barków. Prowadź łokcie w górę i do przodu, kolana wypychaj nad palce.`,
+          ? tt('Tułów stoi wyżej niż piszczele: sztanga zostaje nad środkiem stopy.')
+          : ttf('Tułów pochyla się o {0}° bardziej niż piszczele i sztanga zaczyna zjeżdżać z barków. Prowadź łokcie w górę i do przodu, kolana wypychaj nad palce.', Math.round(v)),
     },
     {
       id: 'elbows',
-      name: 'Łokcie wysoko',
+      name: tt('Łokcie wysoko'),
       views: ['side'],
       segs: ['upperarm'],
       weight: 0.9,
@@ -983,11 +984,11 @@ const frontsquat: ExerciseDef = {
       agg: 'min',
       measure: upperArm,
       grade: hi(60, 45),
-      shown: (v) => `ramię ${deg(Math.max(0, 90 - v))} pod poziomem`,
+      shown: (v) => ttf('ramię {0} pod poziomem', deg(Math.max(0, 90 - v))),
       note: (s, v) =>
         s === 'good'
-          ? 'Łokcie wysoko przez całe wstawanie, sztanga leży na barkach.'
-          : `Łokcie opadają (ramię ${deg(Math.max(0, 90 - v))} pod poziomem), góra pleców się zaokrągla. Na wyjściu z dołu myśl „łokcie do sufitu”.`,
+          ? tt('Łokcie wysoko przez całe wstawanie, sztanga leży na barkach.')
+          : ttf('Łokcie opadają (ramię {0} pod poziomem), góra pleców się zaokrągla. Na wyjściu z dołu myśl „łokcie do sufitu”.', deg(Math.max(0, 90 - v))),
     },
   ],
   ghost: {
@@ -1007,11 +1008,11 @@ const bulgarian: ExerciseDef = {
   ...lunge,
   id: 'bulgarian',
   pattern: 'single',
-  name: 'Przysiad bułgarski',
-  short: 'Tylna stopa na ławce, hantle lub bez',
+  name: tt('Przysiad bułgarski'),
+  short: tt('Tylna stopa na ławce, hantle lub bez'),
   free: false,
-  camera: 'Kamera z boku, na wysokości bioder, 2,5 m. W kadrze ławka i obie stopy.',
-  signalName: 'Kąt przedniego kolana',
+  camera: tt('Kamera z boku, na wysokości bioder, 2,5 m. W kadrze ławka i obie stopy.'),
+  signalName: tt('Kąt przedniego kolana'),
   signal: (p) => kneeS(p, frontLeg(p)),
   start: 165,
   turn: 95,
@@ -1024,7 +1025,7 @@ const bulgarian: ExerciseDef = {
   rules: [
     {
       id: 'depth',
-      name: 'Głębokość',
+      name: tt('Głębokość'),
       views: ['side', 'front', 'oblique'],
       segs: ['thigh', 'shin'],
       weight: 1.1,
@@ -1032,15 +1033,15 @@ const bulgarian: ExerciseDef = {
       agg: 'min',
       measure: (p) => kneeS(p, frontLeg(p)),
       grade: lo(100, 116),
-      shown: (v) => `przednie kolano ${deg(v)}`,
+      shown: (v) => ttf('przednie kolano {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? `Pełne zejście, przednie kolano ${deg(v)}.`
-          : `Przednie kolano zgina się tylko do ${deg(v)}. Schodź, aż udo będzie w poziomie; jeśli tylne biodro to blokuje, obniż ławkę.`,
+          ? ttf('Pełne zejście, przednie kolano {0}.', deg(v))
+          : ttf('Przednie kolano zgina się tylko do {0}. Schodź, aż udo będzie w poziomie; jeśli tylne biodro to blokuje, obniż ławkę.', deg(v)),
     },
     {
       id: 'torso',
-      name: 'Pochylenie tułowia',
+      name: tt('Pochylenie tułowia'),
       views: ['side'],
       segs: ['trunk'],
       weight: 0.7,
@@ -1052,12 +1053,12 @@ const bulgarian: ExerciseDef = {
       shown: (v) => `pochylenie ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów lekko pochylony nad przednią nogą: tak ma być.'
-          : `Tułów pochyla się o ${deg(v)}. Niewielki skłon przenosi pracę na pośladek, ale tak duży zabiera równowagę. Stań dalej od ławki i trzymaj klatkę wyżej.`,
+          ? tt('Tułów lekko pochylony nad przednią nogą: tak ma być.')
+          : ttf('Tułów pochyla się o {0}. Niewielki skłon przenosi pracę na pośladek, ale tak duży zabiera równowagę. Stań dalej od ławki i trzymaj klatkę wyżej.', deg(v)),
     },
     {
       id: 'knee-track',
-      name: 'Kolano nad stopą',
+      name: tt('Kolano nad stopą'),
       views: ['front'],
       segs: ['thigh', 'shin'],
       weight: 1,
@@ -1070,11 +1071,11 @@ const bulgarian: ExerciseDef = {
         return Math.abs(j(p, 'knee', s).x - j(p, 'ankle', s).x) / hw;
       },
       grade: lo(0.22, 0.36),
-      shown: (v) => `${pct(v)} szer. bioder`,
+      shown: (v) => ttf('{0} szer. bioder', pct(v)),
       note: (s) =>
-        s === 'good' ? 'Przednie kolano prowadzone nad stopą.' : 'Przednie kolano ucieka do środka. Prowadź je w linii drugiego palca stopy.',
+        s === 'good' ? tt('Przednie kolano prowadzone nad stopą.') : tt('Przednie kolano ucieka do środka. Prowadź je w linii drugiego palca stopy.'),
     },
-    eccTempo(1, 0.6, 'zejście'),
+    eccTempo(1, 0.6, tt('zejście')),
   ],
 };
 
@@ -1084,12 +1085,12 @@ const handsUp = (p: Pose, s: 0 | 1) => (j(p, 'shoulder', s).y - j(p, 'wrist', s)
 const bench: ExerciseDef = {
   id: 'bench',
   pattern: 'hpush',
-  name: 'Wyciskanie leżąc',
-  short: 'Sztanga na ławce płaskiej',
+  name: tt('Wyciskanie leżąc'),
+  short: tt('Sztanga na ławce płaskiej'),
   free: false,
   views: ['side'],
-  camera: 'Kamera dokładnie z boku ławki, na jej wysokości, 2–2,5 m. W kadrze dłonie na gryfie, biodra i stopy.',
-  signalName: 'Wysokość sztangi',
+  camera: tt('Kamera dokładnie z boku ławki, na jej wysokości, 2–2,5 m. W kadrze dłonie na gryfie, biodra i stopy.'),
+  signalName: tt('Wysokość sztangi'),
   signal: (p, c) => handsUp(p, c.side),
   start: 0.88,
   turn: 0.22,
@@ -1099,14 +1100,14 @@ const bench: ExerciseDef = {
   facingOf: (p, s) => j(p, 'shoulder', s).x - j(p, 'hip', s).x,
   legOf: legSegs,
   load: (p, c) => js(p, 'wrist', c),
-  loadName: 'sztanga (dłonie)',
+  loadName: tt('sztanga (dłonie)'),
   bodyShare: 0,
   usesLoad: true,
   labels: (p, c) => [{ at: near(p, c, 'elbow', 30), text: deg(elbow(p, c)) }],
   rules: [
     {
       id: 'depth',
-      name: 'Do klatki',
+      name: tt('Do klatki'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 1.2,
@@ -1114,15 +1115,15 @@ const bench: ExerciseDef = {
       agg: 'min',
       measure: (p, c) => handsUp(p, c.side),
       grade: lo(0.3, 0.42),
-      shown: (v) => `${pct(v)} dł. ręki nad barkiem`,
+      shown: (v) => ttf('{0} dł. ręki nad barkiem', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Sztanga schodzi do klatki w każdym powtórzeniu.'
-          : 'Sztanga zatrzymuje się nad klatką. Opuszczaj ją do dolnej części mostka; krótszy zakres to mniej pracy dla klatki.',
+          ? tt('Sztanga schodzi do klatki w każdym powtórzeniu.')
+          : tt('Sztanga zatrzymuje się nad klatką. Opuszczaj ją do dolnej części mostka; krótszy zakres to mniej pracy dla klatki.'),
     },
     {
       id: 'lockout',
-      name: 'Wyprost na górze',
+      name: tt('Wyprost na górze'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 0.6,
@@ -1130,13 +1131,13 @@ const bench: ExerciseDef = {
       agg: 'max',
       measure: elbow,
       grade: hi(160, 148),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s) =>
-        s === 'good' ? 'Pełny wyprost łokci między powtórzeniami.' : 'Łokcie nie prostują się do końca. Dociśnij sztangę do pełnego wyprostu.',
+        s === 'good' ? tt('Pełny wyprost łokci między powtórzeniami.') : tt('Łokcie nie prostują się do końca. Dociśnij sztangę do pełnego wyprostu.'),
     },
     {
       id: 'forearm',
-      name: 'Przedramię w pionie',
+      name: tt('Przedramię w pionie'),
       views: ['side'],
       segs: ['forearm'],
       weight: 1,
@@ -1147,12 +1148,12 @@ const bench: ExerciseDef = {
       shown: (v) => `odchylenie ${deg(v)}`,
       note: (s) =>
         s === 'good'
-          ? 'Na dole przedramię stoi pionowo pod sztangą: siła idzie prosto w górę.'
-          : 'Na dole przedramię jest pochylone: sztanga dotyka klatki za wysoko albo za nisko względem łokci. Szukaj miejsca, w którym nadgarstek jest dokładnie nad łokciem.',
+          ? tt('Na dole przedramię stoi pionowo pod sztangą: siła idzie prosto w górę.')
+          : tt('Na dole przedramię jest pochylone: sztanga dotyka klatki za wysoko albo za nisko względem łokci. Szukaj miejsca, w którym nadgarstek jest dokładnie nad łokciem.'),
     },
     {
       id: 'path',
-      name: 'Sztanga nad barkiem',
+      name: tt('Sztanga nad barkiem'),
       views: ['side'],
       segs: ['forearm'],
       weight: 0.6,
@@ -1161,15 +1162,15 @@ const bench: ExerciseDef = {
       agg: 'min',
       measure: (p, c) => Math.abs(js(p, 'wrist', c).x - js(p, 'shoulder', c).x) / (armLen(p, c.side) || 1),
       grade: lo(0.14, 0.24),
-      shown: (v) => `${pct(v)} dł. ręki od barku`,
+      shown: (v) => ttf('{0} dł. ręki od barku', pct(v)),
       note: (s) =>
         s === 'good'
-          ? 'Na górze sztanga stoi nad stawem barkowym.'
-          : 'Na górze sztanga jest przesunięta względem barków. Kończ ruch z gryfem nad barkami, wtedy łatwiej go utrzymać.',
+          ? tt('Na górze sztanga stoi nad stawem barkowym.')
+          : tt('Na górze sztanga jest przesunięta względem barków. Kończ ruch z gryfem nad barkami, wtedy łatwiej go utrzymać.'),
     },
     {
       id: 'hips',
-      name: 'Biodra na ławce',
+      name: tt('Biodra na ławce'),
       views: ['side'],
       segs: ['thigh', 'trunk'],
       weight: 0.9,
@@ -1178,32 +1179,32 @@ const bench: ExerciseDef = {
       agg: 'max',
       measure: (p, c, ref) => (c.legLen > 0 ? (js(ref, 'hip', c).y - js(p, 'hip', c).y) / c.legLen : null),
       grade: lo(0.05, 0.1),
-      shown: (v) => `biodra w górę o ${pct(Math.max(0, v))} dł. nogi`,
+      shown: (v) => ttf('biodra w górę o {0} dł. nogi', pct(Math.max(0, v))),
       note: (s) =>
         s === 'good'
-          ? 'Pośladki zostają na ławce, napęd z nóg idzie w podłogę.'
-          : 'Biodra odrywają się od ławki. Pchaj stopami w podłogę w stronę głowy, ale pośladki trzymaj na ławce.',
+          ? tt('Pośladki zostają na ławce, napęd z nóg idzie w podłogę.')
+          : tt('Biodra odrywają się od ławki. Pchaj stopami w podłogę w stronę głowy, ale pośladki trzymaj na ławce.'),
     },
-    eccTempo(1, 0.6, 'opuszczanie sztangi'),
+    eccTempo(1, 0.6, tt('opuszczanie sztangi')),
   ],
 };
 
 const row: ExerciseDef = {
   id: 'row',
   pattern: 'hpull',
-  name: 'Wiosłowanie sztangą',
-  short: 'W opadzie tułowia, nachwytem lub podchwytem',
+  name: tt('Wiosłowanie sztangą'),
+  short: tt('W opadzie tułowia, nachwytem lub podchwytem'),
   free: false,
   views: ['side'],
-  camera: 'Kamera z boku, na wysokości bioder, 2,5–3 m. W kadrze głowa, dłonie i stopy.',
-  signalName: 'Kąt łokcia',
+  camera: tt('Kamera z boku, na wysokości bioder, 2,5–3 m. W kadrze głowa, dłonie i stopy.'),
+  signalName: tt('Kąt łokcia'),
   signal: elbow,
   start: 160,
   turn: 90,
   qualify: 0.5,
   firstHalf: 'con',
   load: (p, c) => js(p, 'wrist', c),
-  loadName: 'sztanga (dłonie)',
+  loadName: tt('sztanga (dłonie)'),
   bodyShare: 0,
   usesLoad: true,
   labels: (p, c) => [
@@ -1213,7 +1214,7 @@ const row: ExerciseDef = {
   rules: [
     {
       id: 'pull',
-      name: 'Pełne przyciągnięcie',
+      name: tt('Pełne przyciągnięcie'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 1.1,
@@ -1221,15 +1222,15 @@ const row: ExerciseDef = {
       agg: 'min',
       measure: elbow,
       grade: lo(100, 118),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? 'Sztanga dochodzi do brzucha, łokcie za linią tułowia.'
-          : `Łokieć zgina się tylko do ${deg(v)}: sztanga nie dochodzi do tułowia. Zmniejsz ciężar i ciągnij łokcie za plecy.`,
+          ? tt('Sztanga dochodzi do brzucha, łokcie za linią tułowia.')
+          : ttf('Łokieć zgina się tylko do {0}: sztanga nie dochodzi do tułowia. Zmniejsz ciężar i ciągnij łokcie za plecy.', deg(v)),
     },
     {
       id: 'torso',
-      name: 'Tułów nieruchomo',
+      name: tt('Tułów nieruchomo'),
       views: ['side'],
       segs: ['trunk'],
       weight: 1.1,
@@ -1238,17 +1239,17 @@ const row: ExerciseDef = {
       agg: 'absmax',
       measure: (p, c, ref) => trunk(p, c) - trunk(ref, c),
       grade: (v) => lo(10, 18)(Math.abs(v)),
-      shown: (v) => `tułów ${v < 0 ? 'w górę' : 'w dół'} o ${deg(Math.abs(v))}`,
+      shown: (v) => ttf('tułów {0} o {1}', v < 0 ? tt('w górę') : tt('w dół'), deg(Math.abs(v))),
       note: (s, v) =>
         s === 'good'
-          ? 'Tułów stoi w miejscu, pracują plecy i ręce.'
+          ? tt('Tułów stoi w miejscu, pracują plecy i ręce.')
           : v < 0
-            ? `Tułów podnosi się o ${deg(Math.abs(v))} przy każdym ciągnięciu: ruch robią biodra, nie plecy. Zmniejsz ciężar.`
-            : `Tułów opada o ${deg(Math.abs(v))}. Napnij brzuch i trzymaj stały kąt w biodrach.`,
+            ? ttf('Tułów podnosi się o {0} przy każdym ciągnięciu: ruch robią biodra, nie plecy. Zmniejsz ciężar.', deg(Math.abs(v)))
+            : ttf('Tułów opada o {0}. Napnij brzuch i trzymaj stały kąt w biodrach.', deg(Math.abs(v))),
     },
     {
       id: 'hinge',
-      name: 'Opad tułowia',
+      name: tt('Opad tułowia'),
       views: ['side'],
       segs: ['trunk'],
       weight: 0.6,
@@ -1256,15 +1257,15 @@ const row: ExerciseDef = {
       agg: 'median',
       measure: trunk,
       grade: hi(35, 22),
-      shown: (v) => `tułów ${deg(v)} od pionu`,
+      shown: (v) => ttf('tułów {0} od pionu', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? `Tułów pochylony o ${deg(v)}: sztanga ciągnięta w stronę bioder, pracują plecy.`
-          : `Tułów prawie pionowo (${deg(v)}). Ruch przechodzi w szrugsy; pochyl się mocniej, z biodrami w tył.`,
+          ? ttf('Tułów pochylony o {0}: sztanga ciągnięta w stronę bioder, pracują plecy.', deg(v))
+          : ttf('Tułów prawie pionowo ({0}). Ruch przechodzi w szrugsy; pochyl się mocniej, z biodrami w tył.', deg(v)),
     },
     {
       id: 'lockout',
-      name: 'Wyprost na dole',
+      name: tt('Wyprost na dole'),
       views: ['side'],
       segs: ['upperarm', 'forearm'],
       weight: 0.5,
@@ -1272,11 +1273,11 @@ const row: ExerciseDef = {
       agg: 'max',
       measure: elbow,
       grade: hi(155, 140),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s) =>
-        s === 'good' ? 'Ręce prostują się na dole, pełny zakres.' : 'Ręce nie prostują się na dole. Opuszczaj sztangę do pełnego wyprostu łokci.',
+        s === 'good' ? tt('Ręce prostują się na dole, pełny zakres.') : tt('Ręce nie prostują się na dole. Opuszczaj sztangę do pełnego wyprostu łokci.'),
     },
-    eccTempo(0.8, 0.5, 'opuszczanie sztangi'),
+    eccTempo(0.8, 0.5, tt('opuszczanie sztangi')),
   ],
 };
 
@@ -1286,19 +1287,19 @@ const handsUpView = (p: Pose, c: Ctx) => (c.view === 'side' ? handsUp(p, c.side)
 const pullup: ExerciseDef = {
   id: 'pullup',
   pattern: 'vpull',
-  name: 'Podciąganie',
-  short: 'Na drążku, nachwytem lub podchwytem',
+  name: tt('Podciąganie'),
+  short: tt('Na drążku, nachwytem lub podchwytem'),
   free: false,
   views: ['front', 'side'],
-  camera: 'Kamera z przodu lub z boku, 2,5–3 m, nieco poniżej drążka. W kadrze drążek i stopy.',
-  signalName: 'Wysokość barków pod drążkiem',
+  camera: tt('Kamera z przodu lub z boku, 2,5–3 m, nieco poniżej drążka. W kadrze drążek i stopy.'),
+  signalName: tt('Wysokość barków pod drążkiem'),
   signal: handsUpView,
   start: 0.88,
   turn: 0.25,
   qualify: 0.5,
   firstHalf: 'con',
   load: (p, c) => (c.view === 'side' ? js(p, 'shoulder', c) : jm(p, 'shoulder')),
-  loadName: 'barki',
+  loadName: tt('barki'),
   bodyShare: 1,
   usesLoad: true,
   labels: (p, c) =>
@@ -1311,7 +1312,7 @@ const pullup: ExerciseDef = {
   rules: [
     {
       id: 'chin',
-      name: 'Broda nad drążkiem',
+      name: tt('Broda nad drążkiem'),
       views: ['front', 'side', 'oblique'],
       segs: ['upperarm', 'forearm'],
       weight: 1.2,
@@ -1324,15 +1325,15 @@ const pullup: ExerciseDef = {
         return (p[0].y - w.y) / (len || 1);
       },
       grade: lo(0.02, 0.14),
-      shown: (v) => (v <= 0 ? 'nos nad drążkiem' : `nos ${pct(v)} dł. ręki pod drążkiem`),
+      shown: (v) => (v <= 0 ? tt('nos nad drążkiem') : ttf('nos {0} dł. ręki pod drążkiem', pct(v))),
       note: (s) =>
         s === 'good'
-          ? 'Broda przechodzi nad drążek.'
-          : 'Broda zostaje pod drążkiem. Ciągnij łokcie w dół do żeber; jeśli brakuje siły, użyj gumy lub zrób wolne opuszczanie.',
+          ? tt('Broda przechodzi nad drążek.')
+          : tt('Broda zostaje pod drążkiem. Ciągnij łokcie w dół do żeber; jeśli brakuje siły, użyj gumy lub zrób wolne opuszczanie.'),
     },
     {
       id: 'hang',
-      name: 'Pełny zwis',
+      name: tt('Pełny zwis'),
       views: ['front', 'side', 'oblique'],
       segs: ['upperarm', 'forearm'],
       weight: 0.8,
@@ -1340,13 +1341,13 @@ const pullup: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => (c.view === 'side' ? elbow(p, c) : Math.min(elbowS(p, 0), elbowS(p, 1))),
       grade: hi(155, 140),
-      shown: (v) => `łokieć ${deg(v)}`,
+      shown: (v) => ttf('łokieć {0}', deg(v)),
       note: (s) =>
-        s === 'good' ? 'Każde powtórzenie zaczyna się z prostych rąk.' : 'Ręce nie prostują się na dole. Opuszczaj się do pełnego zwisu, inaczej zakres jest połowiczny.',
+        s === 'good' ? tt('Każde powtórzenie zaczyna się z prostych rąk.') : tt('Ręce nie prostują się na dole. Opuszczaj się do pełnego zwisu, inaczej zakres jest połowiczny.'),
     },
     {
       id: 'kip',
-      name: 'Bez bujania',
+      name: tt('Bez bujania'),
       views: ['side'],
       segs: ['thigh', 'trunk'],
       weight: 0.9,
@@ -1359,15 +1360,15 @@ const pullup: ExerciseDef = {
         return ((off(p) - off(ref)) * c.facing) / c.legLen;
       },
       grade: (v) => lo(0.15, 0.26)(Math.abs(v)),
-      shown: (v) => `biodra ${pct(Math.abs(v))} dł. nogi ${v > 0 ? 'w przód' : 'w tył'}`,
+      shown: (v) => ttf('biodra {0} dł. nogi {1}', pct(Math.abs(v)), v > 0 ? tt('w przód') : tt('w tył')),
       note: (s) =>
         s === 'good'
-          ? 'Ciało wisi spokojnie, ciągną plecy i ręce.'
-          : 'Biodra bujają się w przód i w tył: rozpęd zabiera pracę mięśniom. Napnij brzuch i pośladki, nogi trzymaj razem.',
+          ? tt('Ciało wisi spokojnie, ciągną plecy i ręce.')
+          : tt('Biodra bujają się w przód i w tył: rozpęd zabiera pracę mięśniom. Napnij brzuch i pośladki, nogi trzymaj razem.'),
     },
     {
       id: 'symmetry',
-      name: 'Symetria rąk',
+      name: tt('Symetria rąk'),
       views: ['front'],
       segs: ['upperarm', 'forearm'],
       weight: 0.7,
@@ -1375,11 +1376,11 @@ const pullup: ExerciseDef = {
       agg: 'max',
       measure: (p) => Math.abs(elbowS(p, 0) - elbowS(p, 1)),
       grade: lo(10, 18),
-      shown: (v) => `różnica ${deg(v)}`,
+      shown: (v) => ttf('różnica {0}', deg(v)),
       note: (s, v) =>
         s === 'good'
-          ? 'Obie ręce pracują tak samo.'
-          : `Na górze łokcie różnią się o ${deg(v)}: jedna strona ciągnie więcej. Sprawdź chwyt i ustaw dłonie symetrycznie.`,
+          ? tt('Obie ręce pracują tak samo.')
+          : ttf('Na górze łokcie różnią się o {0}: jedna strona ciągnie więcej. Sprawdź chwyt i ustaw dłonie symetrycznie.', deg(v)),
     },
     eccTempo(1, 0.6, 'opuszczanie'),
   ],
@@ -1388,12 +1389,12 @@ const pullup: ExerciseDef = {
 const hipthrust: ExerciseDef = {
   id: 'hipthrust',
   pattern: 'hinge',
-  name: 'Hip thrust',
-  short: 'Łopatki na ławce, sztanga na biodrach',
+  name: tt('Hip thrust'),
+  short: tt('Łopatki na ławce, sztanga na biodrach'),
   free: false,
   views: ['side'],
-  camera: 'Kamera dokładnie z boku, na wysokości ławki, 2–2,5 m. W kadrze barki, biodra, kolana i stopy.',
-  signalName: 'Kąt biodra',
+  camera: tt('Kamera dokładnie z boku, na wysokości ławki, 2–2,5 m. W kadrze barki, biodra, kolana i stopy.'),
+  signalName: tt('Kąt biodra'),
   signal: hipA,
   start: 112,
   turn: 170,
@@ -1403,7 +1404,7 @@ const hipthrust: ExerciseDef = {
   facingOf: (p, s) => j(p, 'knee', s).x - j(p, 'hip', s).x,
   legOf: legSegs,
   load: (p, c) => js(p, 'hip', c),
-  loadName: 'biodra',
+  loadName: tt('biodra'),
   bodyShare: 0.6,
   usesLoad: true,
   labels: (p, c) => [
@@ -1413,7 +1414,7 @@ const hipthrust: ExerciseDef = {
   rules: [
     {
       id: 'lockout',
-      name: 'Pełny wyprost bioder',
+      name: tt('Pełny wyprost bioder'),
       views: ['side'],
       segs: ['thigh', 'trunk'],
       weight: 1.2,
@@ -1424,12 +1425,12 @@ const hipthrust: ExerciseDef = {
       shown: (v) => `biodro ${deg(v)}`,
       note: (s, v) =>
         s === 'good'
-          ? 'Na górze barki, biodra i kolana w jednej linii.'
-          : `Biodra zatrzymują się przy ${deg(v)}. Dociśnij pośladkami do linii barki–kolana, bez wyginania lędźwi.`,
+          ? tt('Na górze barki, biodra i kolana w jednej linii.')
+          : ttf('Biodra zatrzymują się przy {0}. Dociśnij pośladkami do linii barki–kolana, bez wyginania lędźwi.', deg(v)),
     },
     {
       id: 'shin',
-      name: 'Piszczele w pionie',
+      name: tt('Piszczele w pionie'),
       views: ['side'],
       segs: ['shin'],
       weight: 0.9,
@@ -1437,17 +1438,17 @@ const hipthrust: ExerciseDef = {
       agg: 'max',
       measure: (p, c) => shin(p, c),
       grade: (v) => lo(12, 22)(Math.abs(v)),
-      shown: (v) => `piszczel ${deg(Math.abs(v))} od pionu`,
+      shown: (v) => ttf('piszczel {0} od pionu', deg(Math.abs(v))),
       note: (s, v) =>
         s === 'good'
-          ? 'Na górze piszczele pionowo: pracują głównie pośladki.'
+          ? tt('Na górze piszczele pionowo: pracują głównie pośladki.')
           : v > 0
-            ? 'Stopy za blisko ławki, kolana wychodzą przed stopy i pracują uda. Odsuń stopy dalej.'
-            : 'Stopy za daleko od ławki, pracuje tył uda. Przysuń stopy bliżej.',
+            ? tt('Stopy za blisko ławki, kolana wychodzą przed stopy i pracują uda. Odsuń stopy dalej.')
+            : tt('Stopy za daleko od ławki, pracuje tył uda. Przysuń stopy bliżej.'),
     },
     {
       id: 'chin',
-      name: 'Tułów prowadzi miednicę',
+      name: tt('Tułów prowadzi miednicę'),
       views: ['side'],
       segs: ['head'],
       weight: 0.4,
@@ -1456,13 +1457,13 @@ const hipthrust: ExerciseDef = {
       // head thrown back at lockout: neck angle above the trunk line
       measure: (p, c) => Math.abs(incline(js(p, 'shoulder', c), js(p, 'ear', c), c.facing) - incline(js(p, 'hip', c), js(p, 'shoulder', c), c.facing)),
       grade: lo(35, 55),
-      shown: (v) => `głowa ${deg(v)} od linii tułowia`,
+      shown: (v) => ttf('głowa {0} od linii tułowia', deg(v)),
       note: (s) =>
         s === 'good'
-          ? 'Broda lekko schowana, wzrok do przodu.'
-          : 'Głowa odchyla się w tył razem z ruchem. Patrz przed siebie, broda schowana: łatwiej utrzymać żebra w dół i nie przeprostować lędźwi.',
+          ? tt('Broda lekko schowana, wzrok do przodu.')
+          : tt('Głowa odchyla się w tył razem z ruchem. Patrz przed siebie, broda schowana: łatwiej utrzymać żebra w dół i nie przeprostować lędźwi.'),
     },
-    eccTempo(0.8, 0.5, 'opuszczanie bioder'),
+    eccTempo(0.8, 0.5, tt('opuszczanie bioder')),
   ],
 };
 

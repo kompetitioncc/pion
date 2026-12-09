@@ -7,6 +7,7 @@ import { clamp, dist, j, jm, js, median, mid } from './geometry';
 import type {
   Analysis, Ctx, ExerciseId, Finding, FrameRec, Pose, Profile, Pt, Rep, RuleResult, Seg, Side, Status, View,
 } from './types';
+import { tt, ttf } from '../i18n';
 
 const ENTER = 0.3;
 const EXIT = 0.25;
@@ -470,9 +471,9 @@ function summarize(
   let unreliable: string | undefined;
   if (frames.some((f) => f.pose) && (quality.vis < MIN_VIS || quality.spread > (ctx.view === 'side' ? MAX_SPREAD : MAX_SPREAD * 1.3))) {
     unreliable =
-      'Model nie widzi wyraźnie bioder, kolan i kostek na tym nagraniu, więc nie liczymy powtórzeń ani oceny, żeby nie pokazać przypadkowych liczb. ' +
-      'Najczęstsze przyczyny: talerz lub sprzęt zasłania nogi, głowa albo stopy poza kadrem, słabe światło. ' +
-      `Jak ustawić kamerę: ${ex.camera}`;
+      tt('Model nie widzi wyraźnie bioder, kolan i kostek na tym nagraniu, więc nie liczymy powtórzeń ani oceny, żeby nie pokazać przypadkowych liczb. ') +
+      tt('Najczęstsze przyczyny: talerz lub sprzęt zasłania nogi, głowa albo stopy poza kadrem, słabe światło. ') +
+      ttf('Jak ustawić kamerę: {0}', ex.camera);
     reps = [];
     partials = 0;
   }
@@ -554,19 +555,19 @@ function summarize(
   const last = frames.length - 1 - [...frames].reverse().findIndex((f) => f.pose);
   const inside = first >= 0 ? frames.slice(first, last + 1) : frames;
   const missing = inside.filter((f) => !f.pose).length / (inside.length || 1);
-  if (missing > 0.2) warnings.push(`Na ${Math.round(missing * 100)}% klatek nie widać całej sylwetki. Odsuń telefon lub popraw oświetlenie.`);
+  if (missing > 0.2) warnings.push(ttf('Na {0}% klatek nie widać całej sylwetki. Odsuń telefon lub popraw oświetlenie.', Math.round(missing * 100)));
   if (!ex.views.includes(ctx.view)) {
     warnings.push(
       ctx.view === 'oblique'
-        ? 'Kamera stoi pod kątem do ćwiczącego. Kąty w stawach są wtedy zniekształcone: ustaw telefon dokładnie z boku lub z przodu.'
-        : `To ćwiczenie oceniamy najlepiej z ujęcia ${ex.views[0] === 'side' ? 'bocznego' : 'przedniego'}.`,
+        ? tt('Kamera stoi pod kątem do ćwiczącego. Kąty w stawach są wtedy zniekształcone: ustaw telefon dokładnie z boku lub z przodu.')
+        : ttf('To ćwiczenie oceniamy najlepiej z ujęcia {0}.', ex.views[0] === 'side' ? 'bocznego' : 'przedniego'),
     );
   } else if (ctx.view === 'oblique') {
-    warnings.push('Ujęcie pod kątem: wartości kątów są przybliżone.');
+    warnings.push(tt('Ujęcie pod kątem: wartości kątów są przybliżone.'));
   }
-  if (fps > 0 && fps < 10) warnings.push(`Niska liczba klatek (${Math.round(fps)}/s): tempo i prędkość są mniej dokładne.`);
-  if (!reps.length) warnings.push('Nie wykryto pełnych powtórzeń. Sprawdź, czy wybrane ćwiczenie zgadza się z nagraniem i czy widać całe ciało.');
-  if (partials) warnings.push(`Pominięto ${partials} ${partials === 1 ? 'niepełne powtórzenie' : 'niepełne powtórzenia'} (za mały zakres ruchu).`);
+  if (fps > 0 && fps < 10) warnings.push(ttf('Niska liczba klatek ({0}/s): tempo i prędkość są mniej dokładne.', Math.round(fps)));
+  if (!reps.length) warnings.push(tt('Nie wykryto pełnych powtórzeń. Sprawdź, czy wybrane ćwiczenie zgadza się z nagraniem i czy widać całe ciało.'));
+  if (partials) warnings.push(ttf('Pominięto {0} {1} (za mały zakres ruchu).', partials, partials === 1 ? tt('niepełne powtórzenie') : tt('niepełne powtórzenia')));
 
   const evaluated = new Set(findings.map((f) => f.name));
   const unsupported = [...new Set(ex.rules.filter((r) => !r.views.includes(ctx.view) && !r.info).map((r) => r.name))].filter(

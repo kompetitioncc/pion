@@ -5,6 +5,7 @@
 // we fit the athlete's own load–velocity line; with one, we use a typical slope for the lift.
 // All numbers are estimates from 2D video and are labelled that way in the UI.
 import type { ExerciseId, Rep } from './types';
+import { tt, ttf } from '../i18n';
 
 interface Lift {
   /** Typical MCV at 1RM, m/s. */
@@ -35,11 +36,11 @@ export function zoneOf(ex: ExerciseId, v: number): Zone | null {
   const L = LIFTS[ex];
   if (!L) return null;
   const d = v - L.mvt;
-  if (d < 0.2) return { name: 'Siła maksymalna', use: 'ciężary powyżej ok. 90% maksimum' };
-  if (d < 0.45) return { name: 'Siła', use: 'ok. 75–90% maksimum' };
-  if (d < 0.7) return { name: 'Moc', use: 'ok. 60–75% maksimum, ruch dynamiczny' };
-  if (d < 0.95) return { name: 'Siła i szybkość', use: 'ok. 40–60% maksimum' };
-  return { name: 'Szybkość', use: 'lekki ciężar, maksymalnie szybko' };
+  if (d < 0.2) return { name: tt('Siła maksymalna'), use: tt('ciężary powyżej ok. 90% maksimum') };
+  if (d < 0.45) return { name: tt('Siła'), use: 'ok. 75–90% maksimum' };
+  if (d < 0.7) return { name: tt('Moc'), use: tt('ok. 60–75% maksimum, ruch dynamiczny') };
+  if (d < 0.95) return { name: tt('Siła i szybkość'), use: 'ok. 40–60% maksimum' };
+  return { name: tt('Szybkość'), use: tt('lekki ciężar, maksymalnie szybko') };
 }
 
 /** Best velocity of the first two complete reps: the set's "fresh" speed. */
@@ -114,12 +115,12 @@ export function setAdvice(vl: number | null, goal: Goal): string | null {
   const stop = VL_STOP[goal];
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   if (vl > stop + 0.08)
-    return `Spadek prędkości ${pct(vl)} to więcej niż ${pct(stop)} zalecane dla tego celu. Zakończ serię wcześniej albo zmniejsz ciężar: ostatnie powtórzenia głównie męczą.`;
+    return ttf('Spadek prędkości {0} to więcej niż {1} zalecane dla tego celu. Zakończ serię wcześniej albo zmniejsz ciężar: ostatnie powtórzenia głównie męczą.', pct(vl), pct(stop));
   if (vl > stop + 0.02)
-    return `Spadek prędkości ${pct(vl)}, nieco ponad ${pct(stop)} zalecane dla tego celu. W następnej serii skończ o powtórzenie wcześniej.`;
+    return ttf('Spadek prędkości {0}, nieco ponad {1} zalecane dla tego celu. W następnej serii skończ o powtórzenie wcześniej.', pct(vl), pct(stop));
   if (vl < stop - 0.12 && goal === 'masa')
-    return `Spadek prędkości tylko ${pct(vl)}. Dla przyrostu mięśni możesz zrobić 1–3 powtórzenia więcej (do ok. ${pct(stop)}).`;
-  return `Spadek prędkości ${pct(vl)}: w normie dla tego celu (do ${pct(stop)}).`;
+    return ttf('Spadek prędkości tylko {0}. Dla przyrostu mięśni możesz zrobić 1–3 powtórzenia więcej (do ok. {1}).', pct(vl), pct(stop));
+  return ttf('Spadek prędkości {0}: w normie dla tego celu (do {1}).', pct(vl), pct(stop));
 }
 
 /** Splits the reps of one recording into sets wherever the rest between reps is longer than gapS. */

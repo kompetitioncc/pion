@@ -7,6 +7,7 @@ import type { Analysis } from '../engine/types';
 import { openVideo } from '../pose/processVideo';
 import { readFrames } from '../pose/frames';
 import { drawOverlayAt } from '../ui/overlay';
+import { tt, ttf, DS } from '../i18n';
 
 export const canExportVideo = () => typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined';
 
@@ -34,8 +35,8 @@ function hud(g: CanvasRenderingContext2D, an: Analysis, t: number) {
   g.save();
   g.font = `600 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
   g.textBaseline = 'middle';
-  const lines = [`${EXERCISES[an.exercise].name}  ·  ${done.length} powt.`];
-  if (last) lines.push(`Powt. ${last.n}: ${last.score}/100${last.mcv !== null ? `  ·  ${last.mcv.toFixed(2).replace('.', ',')} m/s` : ''}`);
+  const lines = [`${EXERCISES[an.exercise].name}  ·  ${ttf('{0} powt.', done.length)}`];
+  if (last) lines.push(`${ttf('Powt. {0}', last.n)}: ${last.score}/100${last.mcv !== null ? `  ·  ${last.mcv.toFixed(2).replace('.', DS)} m/s` : ''}`);
   let y = u * 4;
   for (const text of lines) {
     const w = g.measureText(text).width + fs;
@@ -63,7 +64,7 @@ export async function exportVideo(
   onProgress: (share: number) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
-  if (!canExportVideo()) throw new Error('Ta przeglądarka nie potrafi zapisać wideo. Użyj aktualnego Safari, Chrome albo aplikacji Pion.');
+  if (!canExportVideo()) throw new Error(tt('Ta przeglądarka nie potrafi zapisać wideo. Użyj aktualnego Safari, Chrome albo aplikacji Pion.'));
   const url = URL.createObjectURL(blob);
   try {
     const v = await openVideo(url);
@@ -72,7 +73,7 @@ export async function exportVideo(
     const width = Math.round((v.videoWidth * k) / 2) * 2;
     const height = Math.round((v.videoHeight * k) / 2) * 2;
     const config = await pickConfig(width, height);
-    if (!config) throw new Error('To urządzenie nie ma kodera H.264 dostępnego dla przeglądarki.');
+    if (!config) throw new Error(tt('To urządzenie nie ma kodera H.264 dostępnego dla przeglądarki.'));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;

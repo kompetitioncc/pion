@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../App';
 import { EXERCISES } from '../../engine/exercises';
 import { Icon } from '../icons';
+import { tt, ttf, DS } from '../../i18n';
 
 /** Clips this short go straight to analysis: there is nothing worth cutting. */
 const SHORT = 12;
@@ -44,7 +45,7 @@ async function filmstrip(url: string, dur: number, n: number, signal: { off: boo
 const clock = (s: number) => {
   const m = Math.floor(s / 60);
   const r = s - m * 60;
-  return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1).replace('.', ',')}`;
+  return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1).replace('.', DS)}`;
 };
 
 export function Trim() {
@@ -118,8 +119,7 @@ export function Trim() {
           go({ name: 'setup', ex: pending.ex });
         }}
       >
-        <Icon.back /> Inne nagranie
-      </button>
+        <Icon.back /> {' '}{tt('Inne nagranie')}</button>
       <div className="stage trim-stage">
         <div className="screen" style={{ ['--ar' as string]: ar }}>
           <video
@@ -143,10 +143,9 @@ export function Trim() {
           </div>
         </div>
         <div className="side">
-          <h1>Zaznacz serię</h1>
+          <h1>{tt('Zaznacz serię')}</h1>
           <p className="muted">
-            Analizujemy tylko zaznaczony fragment. Odetnij dojście do sztangi i odkładanie, a analiza skończy się szybciej.
-          </p>
+            {tt('Analizujemy tylko zaznaczony fragment. Odetnij dojście do sztangi i odkładanie, a analiza skończy się szybciej.')}</p>
 
           <div className="trim">
             <div className="trim-track" aria-hidden="true">
@@ -161,8 +160,7 @@ export function Trim() {
               <i className="head" style={{ left: pct(t) }} />
             </div>
             <label className="sr-only" htmlFor="trim-pos">
-              Pozycja w nagraniu
-            </label>
+              {tt('Pozycja w nagraniu')}</label>
             <input
               id="trim-pos"
               type="range"
@@ -180,21 +178,19 @@ export function Trim() {
           </div>
 
           <div className="row trim-btns">
-            <button className="btn play" onClick={toggle} aria-label={playing ? 'Pauza' : 'Odtwórz'}>
+            <button className="btn play" onClick={toggle} aria-label={playing ? tt('Pauza') : tt('Odtwórz')}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
                 {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5z" />}
               </svg>
             </button>
             <button className="btn" onClick={() => setFrom(Math.min(t, to - 1))}>
-              Początek tutaj
-            </button>
+              {tt('Początek tutaj')}</button>
             <button className="btn" onClick={() => setTo(Math.max(t, from + 1))}>
-              Koniec tutaj
-            </button>
+              {tt('Koniec tutaj')}</button>
           </div>
 
           <p>
-            Fragment {clock(from)}–{clock(to)}, {Math.round(len)} s
+            {tt('Fragment')}{' '}{clock(from)}–{clock(to)}, {Math.round(len)} s
             {!whole && (
               <>
                 {' '}
@@ -206,19 +202,18 @@ export function Trim() {
                     setTo(dur);
                   }}
                 >
-                  Cały film
-                </button>
+                  {tt('Cały film')}</button>
               </>
             )}
           </p>
-          {len > 180 && <p className="err">Zaznacz najwyżej 3 minuty: jedną serię.</p>}
+          {len > 180 && <p className="err">{tt('Zaznacz najwyżej 3 minuty: jedną serię.')}</p>}
 
           <div className="actions">
             <button className="btn primary" disabled={!dur || len < 1 || len > 180} onClick={() => start(whole ? undefined : { from, to })}>
-              <Icon.video /> Analizuj {whole ? 'nagranie' : 'fragment'}
+              <Icon.video /> {' '}{tt('Analizuj')}{' '}{whole ? tt('nagranie') : tt('fragment')}
             </button>
           </div>
-          <p className="fine">Plik: {pending.name}</p>
+          <p className="fine">{ttf('Plik: {0}', pending.name)}</p>
         </div>
       </div>
     </div>

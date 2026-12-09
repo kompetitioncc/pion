@@ -2,6 +2,7 @@
 // with the app (public/models, public/wasm), so no video frame ever leaves it.
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Pose } from '../engine/types';
+import { tt, ttf } from '../i18n';
 
 export type ModelKind = 'lite' | 'full';
 export interface Detector {
@@ -18,7 +19,7 @@ const cache = new Map<string, Promise<Detector | ImageDetector>>();
 
 async function fetchWithProgress(url: string, onBytes?: (got: number, total: number) => void): Promise<Uint8Array> {
   const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`Nie udało się pobrać modelu (${res.status}).`);
+  if (!res.ok || !res.body) throw new Error(ttf('Nie udało się pobrać modelu ({0}).', res.status));
   const total = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
@@ -72,7 +73,7 @@ function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, 
     // Lockdown Mode on iOS and some hardened browsers switch WebGL off: say so before a 12 MB download.
     if (!hasWebGL())
       throw new Error(
-        'Ta przeglądarka ma wyłączone WebGL, a bez niego model ruchu nie zadziała. Na iPhonie wyłącz tryb blokady dla tej strony albo otwórz Pion w innej przeglądarce.',
+        tt('Ta przeglądarka ma wyłączone WebGL, a bez niego model ruchu nie zadziała. Na iPhonie wyłącz tryb blokady dla tej strony albo otwórz Pion w innej przeglądarce.'),
       );
     const vision = await import('@mediapipe/tasks-vision');
     const base = new URL('./', document.baseURI).href;

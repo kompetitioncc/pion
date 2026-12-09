@@ -11,22 +11,23 @@ import { freshVelocity, pctOf1RM, setAdvice, setsOf, zoneOf } from '../../engine
 import { getGoal, maxima } from '../../store/training';
 import { sentId, uploadSession } from '../../integrations/strava';
 import { useStrava } from './StravaPanel';
+import { tt, ttf, DS } from '../../i18n';
 
-export const f1 = (v: number) => v.toFixed(1).replace('.', ',');
-export const f2 = (v: number) => v.toFixed(2).replace('.', ',');
+export const f1 = (v: number) => v.toFixed(1).replace('.', DS);
+export const f2 = (v: number) => v.toFixed(2).replace('.', DS);
 const statusOf = (s: number): Status => (s >= 80 ? 'good' : s >= 60 ? 'warn' : 'bad');
 export function verdict(s: number | null) {
-  if (s === null) return 'Brak pełnych powtórzeń';
-  if (s >= 85) return 'Bardzo dobra technika';
-  if (s >= 70) return 'Dobra technika, jest co dopracować';
-  if (s >= 55) return 'Technika wymaga pracy';
-  return 'Popraw technikę, zanim dołożysz ciężaru';
+  if (s === null) return tt('Brak pełnych powtórzeń');
+  if (s >= 85) return tt('Bardzo dobra technika');
+  if (s >= 70) return tt('Dobra technika, jest co dopracować');
+  if (s >= 55) return tt('Technika wymaga pracy');
+  return tt('Popraw technikę, zanim dołożysz ciężaru');
 }
 export function fatigue(vl: number) {
-  if (vl < 0.1) return 'mięśnie świeże';
-  if (vl < 0.2) return 'umiarkowane zmęczenie';
-  if (vl < 0.3) return 'wysokie zmęczenie';
-  return 'blisko upadku mięśniowego';
+  if (vl < 0.1) return tt('mięśnie świeże');
+  if (vl < 0.2) return tt('umiarkowane zmęczenie');
+  if (vl < 0.3) return tt('wysokie zmęczenie');
+  return tt('blisko upadku mięśniowego');
 }
 export const tempo = (r: { ecc: number; pause: number; con: number }) => `${f1(r.ecc)}–${f1(r.pause)}–${f1(r.con)}`;
 
@@ -154,9 +155,9 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
     <div>
       <div className="screen" style={{ ['--ar' as string]: `${a.width}/${a.height}` }}>
         {url && <video ref={video} src={url} muted playsInline preload="auto" style={{ opacity: 0 }} />}
-        <canvas ref={canvas} aria-label="Nagranie z nałożonym szkieletem" />
+        <canvas ref={canvas} aria-label={tt('Nagranie z nałożonym szkieletem')} />
         <div className="hud">
-          <span className="badge">{url ? 'Twoje nagranie' : 'Odtworzenie ruchu (nagranie nie zostało zachowane)'}</span>
+          <span className="badge">{url ? tt('Twoje nagranie') : tt('Odtworzenie ruchu (nagranie nie zostało zachowane)')}</span>
         </div>
       </div>
       <input
@@ -166,7 +167,7 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
         max={t1}
         step={0.01}
         value={t}
-        aria-label="Pozycja w nagraniu"
+        aria-label={tt('Pozycja w nagraniu')}
         onChange={(e) => {
           setPlaying(false);
           seekTo(Number(e.target.value));
@@ -174,27 +175,25 @@ function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep |
       />
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <button className="btn primary" onClick={() => setPlaying((p) => !p)} style={{ minWidth: 120 }}>
-          {playing ? 'Pauza' : 'Odtwórz'}
+          {playing ? tt('Pauza') : tt('Odtwórz')}
         </button>
-        <div className="seg" role="group" aria-label="Prędkość odtwarzania">
+        <div className="seg" role="group" aria-label={tt('Prędkość odtwarzania')}>
           {[0.25, 0.5, 1].map((s) => (
             <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
-              {String(s).replace('.', ',')}×
+              {String(s).replace('.', DS)}×
             </button>
           ))}
         </div>
-        <div className="seg" role="group" aria-label="Warstwy">
+        <div className="seg" role="group" aria-label={tt('Warstwy')}>
           {hasGhost && (
             <button aria-pressed={ghost} onClick={() => setGhost((x) => !x)}>
-              Wzorzec
-            </button>
+              {tt('Wzorzec')}</button>
           )}
           <button aria-pressed={labels} onClick={() => setLabels((x) => !x)}>
-            Kąty
-          </button>
+            {tt('Kąty')}</button>
         </div>
       </div>
-      {hasGhost && <p className="fine" style={{ marginTop: 8 }}>Niebieska linia to wzorzec: Twoje proporcje ciała ustawione w poprawnej pozycji dla tej samej fazy ruchu.</p>}
+      {hasGhost && <p className="fine" style={{ marginTop: 8 }}>{tt('Niebieska linia to wzorzec: Twoje proporcje ciała ustawione w poprawnej pozycji dla tej samej fazy ruchu.')}</p>}
     </div>
   );
 }
@@ -219,7 +218,7 @@ function Trace({ a, sel, onPick }: { a: Analysis; sel: number; onPick: (i: numbe
   const col: Record<Status, string> = { good: 'var(--good)', warn: 'var(--warn)', bad: 'var(--bad)' };
   return (
     <div className="fig" ref={ref} style={{ minHeight: H }}>
-      <svg role="img" aria-label={`${ex.signalName} w czasie`}>
+      <svg role="img" aria-label={ttf('{0} w czasie', ex.signalName)}>
         {a.reps.map((r, i) => (
           <g key={r.n} onClick={() => onPick(i)} style={{ cursor: 'pointer' }}>
             <rect x={x(r.tStart)} width={Math.max(2, x(r.tEnd) - x(r.tStart))} y={m.t} height={H - m.t - m.b} fill={col[statusOf(r.score)]} opacity={i === sel ? 0.28 : 0.12} />
@@ -235,7 +234,7 @@ function Trace({ a, sel, onPick }: { a: Analysis; sel: number; onPick: (i: numbe
         ))}
         <line x1={m.l} x2={w - m.r} y1={y(ex.turn)} y2={y(ex.turn)} stroke="var(--plate)" strokeDasharray="5 5" />
         <text x={w - m.r} y={y(ex.turn) - 6} textAnchor="end" style={{ fill: 'var(--plate)' }}>
-          cel
+          {tt('cel')}
         </text>
         <polyline points={line} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
         <text x={m.l} y={H - 8}>0 s</text>
@@ -278,7 +277,7 @@ function Path({ a, sel }: { a: Analysis; sel: number }) {
   return (
     <div>
       <div className="fig" ref={ref} style={{ minHeight: H }}>
-        <svg role="img" aria-label="Tor ruchu w centymetrach">
+        <svg role="img" aria-label={tt('Tor ruchu w centymetrach')}>
           <line x1={X(0)} x2={X(0)} y1={pad / 2} y2={H - pad / 2} stroke="var(--plate)" strokeDasharray="5 5" />
           {paths.map((p, i) => (
             <polyline
@@ -291,16 +290,13 @@ function Path({ a, sel }: { a: Analysis; sel: number }) {
             />
           ))}
           <text x={X(0) + 8} y={pad / 2 + 12} style={{ fill: 'var(--plate)' }}>
-            pion od startu
-          </text>
+            {tt('pion od startu')}</text>
           <text x={w - 8} y={H - 8} textAnchor="end">
-            {Math.round(y1 - y0)} cm w pionie
-          </text>
+            {ttf('{0} cm w pionie', Math.round(y1 - y0))}</text>
         </svg>
       </div>
       <p className="small muted">
-        Powtórzenie {sel + 1}: największe odejście od pionu {Math.round(drift)} cm ({ex.loadName}).
-      </p>
+        {ttf('Powtórzenie {0}: największe odejście od pionu {1} cm ({2}).', sel + 1, Math.round(drift), ex.loadName)}</p>
     </div>
   );
 }
@@ -354,15 +350,14 @@ export function Report({ id }: { id: string }) {
     };
   }, [a]);
 
-  if (s === undefined) return <div className="wrap muted">Wczytywanie…</div>;
+  if (s === undefined) return <div className="wrap muted">{tt('Wczytywanie…')}</div>;
   if (!s || !a || !stats)
     return (
       <div className="wrap">
-        <h1>Nie ma tej analizy</h1>
-        <p className="muted" style={{ marginTop: 8 }}>Mogła zostać usunięta.</p>
+        <h1>{tt('Nie ma tej analizy')}</h1>
+        <p className="muted" style={{ marginTop: 8 }}>{tt('Mogła zostać usunięta.')}</p>
         <button className="btn" style={{ marginTop: 16 }} onClick={() => go({ name: 'history' })}>
-          Historia
-        </button>
+          {tt('Historia')}</button>
       </div>
     );
 
@@ -377,13 +372,13 @@ export function Report({ id }: { id: string }) {
   };
 
   const pdf = async () => {
-    if (!pro) return paywall('Raport PDF jest w planie Pro.');
+    if (!pro) return paywall(tt('Raport PDF jest w planie Pro.'));
     setBusy(true);
     try {
       const { makePdf } = await import('../../report/pdf');
       await makePdf(s);
     } catch (e) {
-      toast((e as Error).message || 'Nie udało się utworzyć PDF');
+      toast((e as Error).message || tt('Nie udało się utworzyć PDF'));
     } finally {
       setBusy(false);
     }
@@ -393,7 +388,7 @@ export function Report({ id }: { id: string }) {
     setSending(true);
     try {
       setSent(await uploadSession(s));
-      toast('Wysłano do Stravy');
+      toast(tt('Wysłano do Stravy'));
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -410,9 +405,9 @@ export function Report({ id }: { id: string }) {
       const blob = await (await fetch(url)).blob();
       const out = await exportVideo(blob, a, { ghost: true, labels: true }, setExporting, ac.signal);
       const day = new Date(s.createdAt).toISOString().slice(0, 10);
-      await shareFile(out, `pion-${a.exercise}-${day}.mp4`, `${ex.name}: analiza techniki`);
+      await shareFile(out, `pion-${a.exercise}-${day}.mp4`, ttf('{0}: analiza techniki', ex.name));
     } catch (e) {
-      toast((e as Error).message || 'Nie udało się zapisać wideo');
+      toast((e as Error).message || tt('Nie udało się zapisać wideo'));
     } finally {
       setExporting(null);
     }
@@ -421,38 +416,36 @@ export function Report({ id }: { id: string }) {
   return (
     <div className="wrap">
       <button className="back" onClick={() => go({ name: 'history' })}>
-        <Icon.back /> Historia
-      </button>
+        <Icon.back /> {' '}{tt('Historia')}</button>
       <div className="top">
         <div>
           <h1>
             {ex.name}
-            {s.sample && <span className="tag">przykład</span>}
+            {s.sample && <span className="tag">{tt('przykład')}</span>}
           </h1>
           <p className="lede">
             {fmtDate(s.createdAt)}
-            {!a.unreliable && `, ujęcie ${a.view === 'side' ? 'z boku' : a.view === 'front' ? 'z przodu' : 'pod kątem'}`}
+            {!a.unreliable && ttf(', ujęcie {0}', a.view === 'side' ? tt('z boku') : a.view === 'front' ? tt('z przodu') : tt('pod kątem'))}
             {ex.usesLoad && a.profile.loadKg ? `, ${a.profile.loadKg} kg` : ''}
           </p>
         </div>
         <div className="row">
           {url && !a.unreliable && typeof VideoEncoder !== 'undefined' && (
             <button className="btn" onClick={saveVideo} disabled={exporting !== null}>
-              <Icon.video /> {exporting !== null ? `Zapisywanie wideo ${Math.round(exporting * 100)}%` : 'Wideo z liniami'}
+              <Icon.video /> {exporting !== null ? ttf('Zapisywanie wideo {0}%', Math.round(exporting * 100)) : tt('Wideo z liniami')}
             </button>
           )}
           {strava && !s.sample &&
             (sent ? (
               <a className="btn strava" href={`https://www.strava.com/activities/${sent}`} target="_blank" rel="noreferrer">
-                Zobacz na Stravie
-              </a>
+                {tt('Zobacz na Stravie')}</a>
             ) : (
               <button className="btn" onClick={toStrava} disabled={sending}>
-                <Icon.share /> {sending ? 'Wysyłanie…' : 'Wyślij do Stravy'}
+                <Icon.share /> {sending ? tt('Wysyłanie…') : tt('Wyślij do Stravy')}
               </button>
             ))}
           <button className="btn" onClick={pdf} disabled={busy}>
-            <Icon.file /> {busy ? 'Tworzenie PDF…' : 'Raport PDF'}
+            <Icon.file /> {busy ? tt('Tworzenie PDF…') : tt('Raport PDF')}
             {!pro && <Icon.lock />}
           </button>
           <button
@@ -460,30 +453,27 @@ export function Report({ id }: { id: string }) {
             onClick={async () => {
               await deleteSession(s.id);
               window.dispatchEvent(new Event('pion:sessions'));
-              toast('Analiza usunięta');
+              toast(tt('Analiza usunięta'));
               go({ name: 'history' });
             }}
           >
-            Usuń
-          </button>
+            {tt('Usuń')}</button>
         </div>
       </div>
       {a.unreliable && (
         <div className="err" style={{ marginBottom: 16 }}>
           <p>
-            <b>Tego nagrania nie da się rzetelnie ocenić.</b> {a.unreliable}
+            <b>{tt('Tego nagrania nie da się rzetelnie ocenić.')}</b> {a.unreliable}
           </p>
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn" onClick={() => go({ name: 'setup', ex: a.exercise })}>
-              Nagraj ponownie
-            </button>
+              {tt('Nagraj ponownie')}</button>
           </div>
         </div>
       )}
       {s.sample && (
         <p className="note info" style={{ marginBottom: 16 }}>
-          To przykładowa analiza wygenerowana na manekinie, żeby pokazać raport. Twoje analizy pojawią się obok.
-        </p>
+          {tt('To przykładowa analiza wygenerowana na manekinie, żeby pokazać raport. Twoje analizy pojawią się obok.')}</p>
       )}
 
       <div className="stage">
@@ -496,57 +486,57 @@ export function Report({ id }: { id: string }) {
             </span>
             <div>
               <div className="verdict">{verdict(a.score)}</div>
-              <div className="small muted">średnia ocena powtórzeń, na 100</div>
+              <div className="small muted">{tt('średnia ocena powtórzeń, na 100')}</div>
             </div>
           </div>
           <div className="stats">
             <div className="stat">
               <b>{a.reps.length}</b>
-              <span>powtórzeń{a.partials ? `, ${a.partials} niepełne` : ''}</span>
+              <span>{ttf('powtórzeń{0}', a.partials ? ttf(', {0} niepełne', a.partials) : '')}</span>
             </div>
             <div className="stat">
               <b>{stats.tempo} s</b>
-              <span>tempo: dół, pauza, góra</span>
+              <span>{tt('tempo: dół, pauza, góra')}</span>
             </div>
             {pro ? (
               <>
                 <div className="stat">
                   <b>{stats.mcv ? `${stats.mcv} m/s` : '–'}</b>
-                  <span>śr. prędkość koncentryczna</span>
+                  <span>{tt('śr. prędkość koncentryczna')}</span>
                 </div>
                 <div className="stat">
                   <b>{a.velocityLoss !== null ? `${Math.round(a.velocityLoss * 100)}%` : '–'}</b>
-                  <span>{a.velocityLoss !== null ? `spadek prędkości, ${fatigue(a.velocityLoss)}` : 'spadek prędkości (od 3 powt.)'}</span>
+                  <span>{a.velocityLoss !== null ? ttf('spadek prędkości, {0}', fatigue(a.velocityLoss)) : tt('spadek prędkości (od 3 powt.)')}</span>
                 </div>
                 <div className="stat">
                   <b>{stats.rom !== null ? `${stats.rom} cm` : '–'}</b>
-                  <span>zakres ruchu ({ex.loadName})</span>
+                  <span>{ttf('zakres ruchu ({0})', ex.loadName)}</span>
                 </div>
                 <div className="stat">
                   <b>{stats.pw !== null ? `${stats.pw} W` : '–'}</b>
-                  <span>śr. moc, szacunek</span>
+                  <span>{tt('śr. moc, szacunek')}</span>
                 </div>
               </>
             ) : (
-              <button className="stat" style={{ gridColumn: '1 / -1', textAlign: 'left', border: 0, cursor: 'pointer' }} onClick={() => paywall('Prędkość, moc i zmęczenie są w planie Pro.')}>
+              <button className="stat" style={{ gridColumn: '1 / -1', textAlign: 'left', border: 0, cursor: 'pointer' }} onClick={() => paywall(tt('Prędkość, moc i zmęczenie są w planie Pro.'))}>
                 <b>
-                  <Icon.lock /> m/s, W, cm
+                  <Icon.lock /> {tt('m/s, W, cm')}
                 </b>
-                <span>Prędkość, moc, zakres i spadek prędkości w planie Pro</span>
+                <span>{tt('Prędkość, moc, zakres i spadek prędkości w planie Pro')}</span>
               </button>
             )}
           </div>
           </>)}
           {a.reps.length > 0 && (
             <div>
-              <h2 className="as-h3" style={{ marginBottom: 10 }}>Powtórzenia</h2>
+              <h2 className="as-h3" style={{ marginBottom: 10 }}>{tt('Powtórzenia')}</h2>
               <div className="reps-wrap">
-                <div className="reps" role="group" aria-label="Ocena kolejnych powtórzeń">
+                <div className="reps" role="group" aria-label={tt('Ocena kolejnych powtórzeń')}>
                   {a.reps.map((r, i) => (
                     <button
                       key={r.n}
                       aria-pressed={i === sel}
-                      aria-label={`Powtórzenie ${r.n}: ${r.score} na 100`}
+                      aria-label={ttf('Powtórzenie {0}: {1} na 100', r.n, r.score)}
                       onClick={() => pick(i)}
                       style={{ height: `${Math.max(14, r.score)}%`, background: `var(--${statusOf(r.score)})` }}
                     >
@@ -560,7 +550,7 @@ export function Report({ id }: { id: string }) {
           {rep && (
             <div className="panel">
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <h3>Powtórzenie {rep.n}</h3>
+                <h3>{ttf('Powtórzenie {0}', rep.n)}</h3>
                 <span className={`score-pill ${scoreClass(rep.score)}`}>{rep.score}</span>
               </div>
               <div className="checks" style={{ marginTop: 6 }}>
@@ -586,22 +576,21 @@ export function Report({ id }: { id: string }) {
           ))}
           {a.unsupported.length > 0 && (
             <p className="note info">
-              Z tego ujęcia nie oceniamy: {a.unsupported.join(', ').toLowerCase()}. Nagraj serię {a.view === 'side' ? 'z przodu' : 'z boku'}, żeby to sprawdzić.
-            </p>
+              {ttf('Z tego ujęcia nie oceniamy: {0}. Nagraj serię {1}, żeby to sprawdzić.', a.unsupported.join(', ').toLowerCase(), a.view === 'side' ? tt('z przodu') : tt('z boku'))}</p>
           )}
         </div>
       )}
 
       {issues.length > 0 && (
         <section className="section">
-          <h2>Co poprawić</h2>
+          <h2>{tt('Co poprawić')}</h2>
           <div className="findings">
             {issues.map((f) => (
               <div className="finding" key={f.id}>
                 <span className={`dot ${f.worst}`} />
                 <h3>{f.name}</h3>
                 <div className="meta">
-                  {f.bad + f.warn} z {f.good + f.warn + f.bad} powtórzeń, typowo {f.typical}
+                  {ttf('{0} z {1} powtórzeń, typowo {2}', f.bad + f.warn, f.good + f.warn + f.bad, f.typical)}
                 </div>
                 <p>{f.note}</p>
               </div>
@@ -611,13 +600,13 @@ export function Report({ id }: { id: string }) {
       )}
       {fine.length > 0 && (
         <section className="section">
-          <h2>Co działa</h2>
+          <h2>{tt('Co działa')}</h2>
           <div className="findings">
             {fine.map((f) => (
               <div className="finding" key={f.id}>
                 <span className="dot good" />
                 <h3>{f.name}</h3>
-                <div className="meta">wszystkie powtórzenia, typowo {f.typical}</div>
+                <div className="meta">{ttf('wszystkie powtórzenia, typowo {0}', f.typical)}</div>
                 <p>{f.note}</p>
               </div>
             ))}
@@ -627,8 +616,8 @@ export function Report({ id }: { id: string }) {
 
       {a.reps.length > 0 && (
         <section className="section">
-          <h2>{ex.signalName} w czasie</h2>
-          <p className="muted small" style={{ margin: '-8px 0 8px' }}>Pola to kolejne powtórzenia, kolor to ich ocena. Kliknij pole, żeby je wybrać.</p>
+          <h2>{ttf('{0} w czasie', ex.signalName)}</h2>
+          <p className="muted small" style={{ margin: '-8px 0 8px' }}>{tt('Pola to kolejne powtórzenia, kolor to ich ocena. Kliknij pole, żeby je wybrać.')}</p>
           <Trace a={a} sel={sel} onPick={pick} />
         </section>
       )}
@@ -636,7 +625,7 @@ export function Report({ id }: { id: string }) {
       {a.reps.length > 0 && (
         <section className="section two">
           <div>
-            <h2 style={{ marginBottom: 16 }}>Prędkość w kolejnych powtórzeniach</h2>
+            <h2 style={{ marginBottom: 16 }}>{tt('Prędkość w kolejnych powtórzeniach')}</h2>
             {pro && stats.maxV > 0 ? (
               <>
                 {vbt && (
@@ -644,25 +633,25 @@ export function Report({ id }: { id: string }) {
                     {vbt.zone && (
                       <div>
                         <b>{vbt.zone.name}</b>
-                        <span>strefa prędkości: {vbt.zone.use}</span>
+                        <span>{ttf('strefa prędkości: {0}', vbt.zone.use)}</span>
                       </div>
                     )}
                     {vbt.pct !== null && a.profile.loadKg > 0 && (
                       <div>
-                        <b>ok. {Math.round(vbt.pct / 5) * 5}%</b>
-                        <span>maksimum na dziś, z prędkości pierwszych powtórzeń</span>
+                        <b>{ttf('ok. {0}%', Math.round(vbt.pct / 5) * 5)}</b>
+                        <span>{tt('maksimum na dziś, z prędkości pierwszych powtórzeń')}</span>
                       </div>
                     )}
                     {vbt.max && (
                       <div>
                         <b>{Math.round(vbt.max.kg)} kg</b>
-                        <span>szacowane maksimum ({vbt.max.method === 'profile' ? `${vbt.max.points} serie` : '1 seria'})</span>
+                        <span>{ttf('szacowane maksimum ({0})', vbt.max.method === 'profile' ? ttf('{0} serie', vbt.max.points) : tt('1 seria'))}</span>
                       </div>
                     )}
                     {vbt.sets.length > 1 && (
                       <div>
-                        <b>{vbt.sets.length} serie</b>
-                        <span>w nagraniu: {vbt.sets.map((x) => x.length).join(' + ')} powt.</span>
+                        <b>{ttf('{0} serie', vbt.sets.length)}</b>
+                        <span>{ttf('w nagraniu: {0} powt.', vbt.sets.map((x) => x.length).join(' + '))}</span>
                       </div>
                     )}
                   </div>
@@ -685,27 +674,24 @@ export function Report({ id }: { id: string }) {
                   ))}
                 </div>
                 <p className="fine" style={{ marginTop: 12 }}>
-                  Średnia prędkość fazy koncentrycznej ({ex.loadName}). Pomarańczowe: ponad 20% wolniej niż najszybsze powtórzenie. Spadek o 20–30% zwykle oznacza, że do upadku mięśniowego zostało niewiele powtórzeń.
-                </p>
+                  {ttf('Średnia prędkość fazy koncentrycznej ({0}). Pomarańczowe: ponad 20% wolniej niż najszybsze powtórzenie. Spadek o 20–30% zwykle oznacza, że do upadku mięśniowego zostało niewiele powtórzeń.', ex.loadName)}</p>
               </>
             ) : (
-              <button className="btn" onClick={() => paywall('Prędkość powtórzeń jest w planie Pro.')}>
-                <Icon.lock /> Prędkość i moc każdego powtórzenia: Pro
-              </button>
+              <button className="btn" onClick={() => paywall(tt('Prędkość powtórzeń jest w planie Pro.'))}>
+                <Icon.lock /> {' '}{tt('Prędkość i moc każdego powtórzenia: Pro')}</button>
             )}
           </div>
           <div>
-            <h2 style={{ marginBottom: 16 }}>Tor ruchu</h2>
+            <h2 style={{ marginBottom: 16 }}>{tt('Tor ruchu')}</h2>
             {a.view === 'side' && a.cmPerPx ? (
               pro ? (
                 <Path a={a} sel={sel} />
               ) : (
-                <button className="btn" onClick={() => paywall('Tor ruchu w centymetrach jest w planie Pro.')}>
-                  <Icon.lock /> Tor sztangi w centymetrach: Pro
-                </button>
+                <button className="btn" onClick={() => paywall(tt('Tor ruchu w centymetrach jest w planie Pro.'))}>
+                  <Icon.lock /> {' '}{tt('Tor sztangi w centymetrach: Pro')}</button>
               )
             ) : (
-              <p className="muted">Tor ruchu rysujemy z nagrań z boku.</p>
+              <p className="muted">{tt('Tor ruchu rysujemy z nagrań z boku.')}</p>
             )}
           </div>
         </section>
@@ -713,18 +699,18 @@ export function Report({ id }: { id: string }) {
 
       {a.reps.length > 0 && (
         <section className="section">
-          <h2 style={{ marginBottom: 16 }}>Tabela powtórzeń</h2>
+          <h2 style={{ marginBottom: 16 }}>{tt('Tabela powtórzeń')}</h2>
           <div className="tablewrap">
             <table className="stack reps-t">
               <thead>
                 <tr>
-                  <th>Nr</th>
-                  <th>Ocena</th>
-                  <th>Tempo, s</th>
-                  {pro && <th>Zakres</th>}
-                  {pro && <th>Prędkość</th>}
-                  {pro && <th>Moc</th>}
-                  <th className="l">Najważniejsza uwaga</th>
+                  <th>{tt('Nr')}</th>
+                  <th>{tt('Ocena')}</th>
+                  <th>{tt('Tempo, s')}</th>
+                  {pro && <th>{tt('Zakres')}</th>}
+                  {pro && <th>{tt('Prędkość')}</th>}
+                  {pro && <th>{tt('Moc')}</th>}
+                  <th className="l">{tt('Najważniejsza uwaga')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -732,17 +718,17 @@ export function Report({ id }: { id: string }) {
                   const w = [...r.rules].sort((x, y) => (x.status === 'bad' ? -2 : x.status === 'warn' ? -1 : 0) - (y.status === 'bad' ? -2 : y.status === 'warn' ? -1 : 0))[0];
                   return (
                     <tr key={r.n}>
-                      <td data-l="Nr" className="nr">{r.n}</td>
-                      <td data-l="Ocena" className="sc">
+                      <td data-l={tt('Nr')} className="nr">{r.n}</td>
+                      <td data-l={tt('Ocena')} className="sc">
                         <span className={`score-pill ${scoreClass(r.score)}`} style={{ fontSize: 20 }}>
                           {r.score}
                         </span>
                       </td>
-                      <td data-l="Tempo, s" className="num">{tempo(r)}</td>
-                      {pro && <td data-l="Zakres">{r.romCm !== null ? `${Math.round(r.romCm)} cm` : '–'}</td>}
-                      {pro && <td data-l="Prędkość">{r.mcv !== null ? `${f2(r.mcv)} m/s` : '–'}</td>}
-                      {pro && <td data-l="Moc">{r.powerW !== null ? `${Math.round(r.powerW)} W` : '–'}</td>}
-                      <td className="l" data-l="Uwaga">{w && w.status !== 'good' ? `${w.name}: ${w.shown}` : 'bez uwag'}</td>
+                      <td data-l={tt('Tempo, s')} className="num">{tempo(r)}</td>
+                      {pro && <td data-l={tt('Zakres')}>{r.romCm !== null ? `${Math.round(r.romCm)} cm` : '–'}</td>}
+                      {pro && <td data-l={tt('Prędkość')}>{r.mcv !== null ? `${f2(r.mcv)} m/s` : '–'}</td>}
+                      {pro && <td data-l={tt('Moc')}>{r.powerW !== null ? `${Math.round(r.powerW)} W` : '–'}</td>}
+                      <td className="l" data-l={tt('Uwaga')}>{w && w.status !== 'good' ? `${w.name}: ${w.shown}` : tt('bez uwag')}</td>
                     </tr>
                   );
                 })}
@@ -754,14 +740,13 @@ export function Report({ id }: { id: string }) {
 
       {s.thumbs.length > 0 && (
         <section className="section">
-          <h2 style={{ marginBottom: 16 }}>{ex.firstHalf === 'con' ? 'Górny punkt' : 'Najniższy punkt'} każdego powtórzenia</h2>
-          <div className="stills" tabIndex={0} role="region" aria-label="Kadry z kolejnych powtórzeń, przewijane w poziomie">
+          <h2 style={{ marginBottom: 16 }}>{ttf('{0} każdego powtórzenia', ex.firstHalf === 'con' ? tt('Górny punkt') : tt('Najniższy punkt'))}</h2>
+          <div className="stills" tabIndex={0} role="region" aria-label={tt('Kadry z kolejnych powtórzeń, przewijane w poziomie')}>
             {s.thumbs.map((src, i) => (
               <figure key={i}>
-                <img src={src} alt={`Powtórzenie ${i + 1}`} />
+                <img src={src} alt={ttf('Powtórzenie {0}', i + 1)} />
                 <figcaption>
-                  Powtórzenie {i + 1}, {a.reps[i]?.score ?? '–'}/100
-                </figcaption>
+                  {ttf('Powtórzenie {0}, {1}/100', i + 1, a.reps[i]?.score ?? '–')}</figcaption>
               </figure>
             ))}
           </div>
@@ -769,8 +754,7 @@ export function Report({ id }: { id: string }) {
       )}
 
       <p className="fine section">
-        Pion ocenia geometrię ruchu z obrazu 2D. Wartości w centymetrach, m/s i watach są szacunkami z wzrostu i ujęcia kamery. To narzędzie treningowe, nie diagnoza: przy bólu przerwij ćwiczenie i skonsultuj się z fizjoterapeutą.
-      </p>
+        {tt('Pion ocenia geometrię ruchu z obrazu 2D. Wartości w centymetrach, m/s i watach są szacunkami z wzrostu i ujęcia kamery. To narzędzie treningowe, nie diagnoza: przy bólu przerwij ćwiczenie i skonsultuj się z fizjoterapeutą.')}</p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useApp } from '../../App';
 import { COPYRIGHT, privacy, terms } from '../../legal/docs';
 import { Icon } from '../icons';
+import { tt } from '../../i18n';
 
 export function Legal({ doc }: { doc: 'terms' | 'privacy' }) {
   const { go } = useApp();
@@ -8,8 +9,7 @@ export function Legal({ doc }: { doc: 'terms' | 'privacy' }) {
   return (
     <div className="wrap legal">
       <button className="back" onClick={() => go({ name: 'account' })}>
-        <Icon.back /> Konto
-      </button>
+        <Icon.back /> {' '}{tt('Konto')}</button>
       <h1>{d.title}</h1>
       <p className="lede">{d.lede}</p>
       {d.sections.map((s) => (
@@ -22,9 +22,9 @@ export function Legal({ doc }: { doc: 'terms' | 'privacy' }) {
       ))}
       <p className="fine" style={{ marginTop: 32 }}>
         {doc === 'terms' ? (
-          <a href="#prywatnosc">Polityka prywatności</a>
+          <a href="#prywatnosc">{tt('Polityka prywatności')}</a>
         ) : (
-          <a href="#regulamin">Regulamin</a>
+          <a href="#regulamin">{tt('Regulamin')}</a>
         )}
       </p>
       <p className="fine">{COPYRIGHT}</p>

@@ -5,6 +5,7 @@ import { EXERCISES } from '../engine/exercises';
 import { setsOf } from '../engine/vbt';
 import type { Session } from '../store/db';
 import { mergeCardio, type Cardio } from '../store/training';
+import { tt, ttf, DS } from '../i18n';
 
 const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const SCHEME = 'app.pion.technika';
@@ -41,7 +42,7 @@ export function sentId(sessionId: string): string | null {
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const token = get(K.token);
-  if (!token) throw new Error('Najpierw połącz konto Strava.');
+  if (!token) throw new Error(tt('Najpierw połącz konto Strava.'));
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -49,9 +50,9 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   });
   if (res.status === 401) {
     put(K.token, null);
-    throw new Error('Strava wylogowała Pion. Połącz konto ponownie.');
+    throw new Error(tt('Strava wylogowała Pion. Połącz konto ponownie.'));
   }
-  if (!res.ok) throw new Error((await res.text()) || 'Strava nie odpowiada.');
+  if (!res.ok) throw new Error((await res.text()) || tt('Strava nie odpowiada.'));
   const j = (await res.json()) as T & { token?: string };
   if (j.token) put(K.token, j.token);
   return j;
@@ -59,7 +60,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 /** Opens Strava's consent page; the API brings the user back with the sealed token in the URL fragment. */
 export async function connectStrava() {
-  if (!API) throw new Error('Strava działa po podłączeniu serwera Pion (VITE_API_URL).');
+  if (!API) throw new Error(tt('Strava działa po podłączeniu serwera Pion (VITE_API_URL).'));
   if (Capacitor.isNativePlatform()) {
     const { Browser } = await import('@capacitor/browser');
     await Browser.open({ url: `${API}/api/strava/connect?mobile=1&returnUrl=${encodeURIComponent(`${SCHEME}://strava`)}` });
@@ -76,9 +77,9 @@ export function takeStravaReturn(hash: string): string | null {
   const err = h.get('strava-error');
   if (tok) {
     put(K.token, tok);
-    return 'Połączono ze Stravą';
+    return tt('Połączono ze Stravą');
   }
-  if (err) return err === 'scope' ? 'Zaznacz w Stravie zgodę na odczyt i dodawanie aktywności.' : 'Nie połączono ze Stravą.';
+  if (err) return err === 'scope' ? tt('Zaznacz w Stravie zgodę na odczyt i dodawanie aktywności.') : tt('Nie połączono ze Stravą.');
   return null;
 }
 
@@ -124,16 +125,16 @@ export function describe(s: Session): { name: string; description: string; elaps
   const a = s.analysis;
   const ex = EXERCISES[a.exercise];
   const sets = setsOf(a.reps);
-  const load = ex.usesLoad && a.profile.loadKg ? ` @ ${String(a.profile.loadKg).replace('.', ',')} kg` : '';
+  const load = ex.usesLoad && a.profile.loadKg ? ` @ ${String(a.profile.loadKg).replace('.', DS)} kg` : '';
   const scheme = sets.length > 1 ? sets.map((x) => x.length).join(' + ') : String(a.reps.length);
   const mcv = a.reps.map((r) => r.mcv).filter((v): v is number => v !== null);
   const lines = [
-    `${ex.name}: ${scheme} powt.${load}`,
-    a.score !== null ? `Technika: ${a.score}/100` : '',
-    mcv.length ? `Śr. prędkość: ${(mcv.reduce((x, y) => x + y, 0) / mcv.length).toFixed(2).replace('.', ',')} m/s` : '',
-    a.velocityLoss !== null ? `Spadek prędkości: ${Math.round(a.velocityLoss * 100)}%` : '',
-    ...a.findings.filter((f) => f.worst !== 'good').slice(0, 2).map((f) => `Do poprawy: ${f.name.toLowerCase()}`),
-    'Analiza: Pion',
+    `${ex.name}: ${ttf('{0} powt.', scheme)}${load}`,
+    a.score !== null ? ttf('Technika: {0}/100', a.score) : '',
+    mcv.length ? ttf('Śr. prędkość: {0} m/s', (mcv.reduce((x, y) => x + y, 0) / mcv.length).toFixed(2).replace('.', DS)) : '',
+    a.velocityLoss !== null ? ttf('Spadek prędkości: {0}%', Math.round(a.velocityLoss * 100)) : '',
+    ...a.findings.filter((f) => f.worst !== 'good').slice(0, 2).map((f) => ttf('Do poprawy: {0}', f.name.toLowerCase())),
+    tt('Analiza: Pion'),
   ].filter(Boolean);
   const work = a.reps.length ? a.reps[a.reps.length - 1].tEnd - a.reps[0].tStart : a.duration;
   // Strava needs some duration; a set plus the rest around it is a fair minimum

@@ -8,6 +8,7 @@
 //
 // Each source draws the frame (upright, scaled) into the caller's canvas and calls onFrame.
 import { createFile, DataStream, MP4BoxBuffer, type Movie, type Sample } from 'mp4box';
+import { tt } from '../i18n';
 
 export type SourceKind = 'webcodecs' | 'playback' | 'seek';
 
@@ -23,13 +24,13 @@ export interface FrameJob {
   to?: number;
 }
 
-const abortErr = () => new DOMException('Przerwano', 'AbortError');
+const abortErr = () => new DOMException(tt('Przerwano'), 'AbortError');
 
 function once(el: HTMLVideoElement, ev: string, ms = 4000) {
   return new Promise<void>((res, rej) => {
     const t = setTimeout(() => {
       el.removeEventListener(ev, ok);
-      rej(new Error('Przekroczony czas oczekiwania na klatkę wideo.'));
+      rej(new Error(tt('Przekroczony czas oczekiwania na klatkę wideo.')));
     }, ms);
     const ok = () => {
       clearTimeout(t);
@@ -323,5 +324,5 @@ export async function readFrames(job: FrameJob, only?: SourceKind): Promise<Sour
       console.info(`frames: ${kind} unavailable (${(e as Error)?.message ?? e})`);
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error('Nie udało się odczytać klatek nagrania.');
+  throw lastErr instanceof Error ? lastErr : new Error(tt('Nie udało się odczytać klatek nagrania.'));
 }

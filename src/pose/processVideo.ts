@@ -8,6 +8,7 @@ import type { Analysis, ExerciseId, Pose, Profile } from '../engine/types';
 import { drawOverlay } from '../ui/overlay';
 import { loadDetector } from './detector';
 import { readFrames, seek, type SourceKind } from './frames';
+import { tt } from '../i18n';
 
 export interface Progress {
   stage: 'model' | 'frames' | 'thumbs';
@@ -20,7 +21,7 @@ export interface Progress {
 
 function once(el: HTMLVideoElement, ev: string, ms: number) {
   return new Promise<void>((res, rej) => {
-    const t = setTimeout(() => rej(new Error('Nie udało się otworzyć nagrania.')), ms);
+    const t = setTimeout(() => rej(new Error(tt('Nie udało się otworzyć nagrania.'))), ms);
     el.addEventListener(
       ev,
       () => {
@@ -103,11 +104,11 @@ export async function processVideo(
   const q = new URLSearchParams(location.search);
   const det = await loadDetector(q.get('model') === 'lite' ? 'lite' : 'full', (got, total) => onProgress({ stage: 'model', done: got, total }, small));
   const dur = v.duration;
-  if (!Number.isFinite(dur) || dur <= 0) throw new Error('Nie udało się odczytać długości nagrania.');
+  if (!Number.isFinite(dur) || dur <= 0) throw new Error(tt('Nie udało się odczytać długości nagrania.'));
   const from = Math.max(0, Math.min(range?.from ?? 0, dur)), to = Math.min(dur, Math.max(from, range?.to ?? dur));
   const len = to - from;
-  if (len > 180) throw new Error(range ? 'Wybrany fragment jest dłuższy niż 3 minuty. Zostaw w nim jedną serię.' : 'Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.');
-  if (len < 1) throw new Error('Wybrany fragment jest krótszy niż sekunda.');
+  if (len > 180) throw new Error(range ? tt('Wybrany fragment jest dłuższy niż 3 minuty. Zostaw w nim jedną serię.') : tt('Nagranie jest dłuższe niż 3 minuty. Przytnij je do jednej serii.'));
+  if (len < 1) throw new Error(tt('Wybrany fragment jest krótszy niż sekunda.'));
   const fps = Number(q.get('fps')) || fpsFor(len);
   const total = Math.max(1, Math.floor(len * fps));
   const w = v.videoWidth, h = v.videoHeight;

@@ -3,6 +3,7 @@
 // (docs/PLANY.md, "Postawa"). Thresholds leave room for model error and a slightly tilted camera.
 import { angle } from './geometry';
 import type { Pose, Pt } from './types';
+import { tt, ttf, DS } from '../i18n';
 
 export type PostureView = 'front' | 'side';
 export interface Finding {
@@ -31,7 +32,7 @@ const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const deg = (r: number) => (r * 180) / Math.PI;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 /** Polish decimal comma, for text. */
-const pl = (v: number) => String(r1(v)).replace('.', ',');
+const pl = (v: number) => String(r1(v)).replace('.', DS);
 
 /** Tilt of the line a–b from horizontal, degrees, and which end is lower. */
 function tilt(a: Pt, b: Pt) {
@@ -60,36 +61,35 @@ export function guessView(p: Pose): PostureView {
 export function front(p: Pose): PostureResult {
   const lines: PostureResult['lines'] = [];
   const need = [L.ear, R.ear, L.sh, R.sh, L.hip, R.hip, L.knee, R.knee, L.ank, R.ank];
-  if (!visible(p, need)) return { view: 'front', findings: [], lines, problem: 'Na zdjęciu nie widać całej sylwetki od uszu po kostki.' };
-  if (guessView(p) !== 'front') return { view: 'front', findings: [], lines, problem: 'To zdjęcie wygląda na zrobione z boku. Tu potrzebne jest zdjęcie przodem albo tyłem.' };
+  if (!visible(p, need)) return { view: 'front', findings: [], lines, problem: tt('Na zdjęciu nie widać całej sylwetki od uszu po kostki.') };
+  if (guessView(p) !== 'front') return { view: 'front', findings: [], lines, problem: tt('To zdjęcie wygląda na zrobione z boku. Tu potrzebne jest zdjęcie przodem albo tyłem.') };
   const ankles = mid(p[L.ank], p[R.ank]);
   const ears = mid(p[L.ear], p[R.ear]);
   const H = ankles.y - ears.y;
   const midX = mid(p[L.hip], p[R.hip]).x;
   const out: Finding[] = [];
-  const side = (aLower: boolean) => (aLower ? 'lewy' : 'prawy');
 
   const sh = tilt(p[L.sh], p[R.sh]);
   out.push({
     id: 'shoulders',
-    name: 'Wysokość barków',
+    name: tt('Wysokość barków'),
     value: r1(sh.deg),
     unit: '°',
     status: sh.deg > 2.5 ? 'warn' : 'good',
-    text: sh.deg > 2.5 ? `${side(sh.aLower) === 'lewy' ? 'Lewy' : 'Prawy'} bark niżej o ${pl(sh.deg)}°.` : 'Barki na podobnej wysokości.',
-    tip: sh.deg > 2.5 ? 'Częste i zwykle bez znaczenia, np. u osób noszących torbę na jednym ramieniu. Ćwiczenia jednorącz pomogą wyrównać siłę stron.' : undefined,
+    text: sh.deg > 2.5 ? ttf('{0} bark niżej o {1}°.', sh.aLower ? tt('Lewy') : tt('Prawy'), pl(sh.deg)) : tt('Barki na podobnej wysokości.'),
+    tip: sh.deg > 2.5 ? tt('Częste i zwykle bez znaczenia, np. u osób noszących torbę na jednym ramieniu. Ćwiczenia jednorącz pomogą wyrównać siłę stron.') : undefined,
   });
   const hp = tilt(p[L.hip], p[R.hip]);
   out.push({
     id: 'pelvis',
-    name: 'Wysokość bioder',
+    name: tt('Wysokość bioder'),
     value: r1(hp.deg),
     unit: '°',
     status: hp.deg > 2.5 ? 'warn' : 'good',
-    text: hp.deg > 2.5 ? `${side(hp.aLower) === 'lewy' ? 'Lewe' : 'Prawe'} biodro niżej o ${pl(hp.deg)}°.` : 'Biodra na podobnej wysokości.',
+    text: hp.deg > 2.5 ? ttf('{0} biodro niżej o {1}°.', hp.aLower ? tt('Lewe') : tt('Prawe'), pl(hp.deg)) : tt('Biodra na podobnej wysokości.'),
     tip:
       hp.deg > 2.5
-        ? 'Sprawdź, czy stoisz z ciężarem równo na obu stopach. Jeśli różnica powtarza się na kolejnych zdjęciach, a do tego jeden bark jest wyżej, pokaż to fizjoterapeucie: przyczyną bywa różnica długości nóg albo skolioza.'
+        ? tt('Sprawdź, czy stoisz z ciężarem równo na obu stopach. Jeśli różnica powtarza się na kolejnych zdjęciach, a do tego jeden bark jest wyżej, pokaż to fizjoterapeucie: przyczyną bywa różnica długości nóg albo skolioza.')
         : undefined,
   });
   // facing the camera the person's left is on image right; photographed from behind it is the other way
@@ -100,33 +100,33 @@ export function front(p: Pose): PostureResult {
     const hd = tilt(p[L.ear], p[R.ear]);
     out.push({
       id: 'head-tilt',
-      name: 'Przechylenie głowy',
+      name: tt('Przechylenie głowy'),
       value: r1(hd.deg),
       unit: '°',
       status: hd.deg > 4 ? 'warn' : 'good',
-      text: hd.deg > 4 ? `Głowa przechylona o ${pl(hd.deg)}° w ${hd.aLower ? 'lewą' : 'prawą'} stronę.` : 'Głowa prosto.',
+      text: hd.deg > 4 ? ttf('Głowa przechylona o {0}° w {1} stronę.', pl(hd.deg), hd.aLower ? tt('lewą') : tt('prawą')) : tt('Głowa prosto.'),
     });
   }
   out.push({
     id: 'shift',
-    name: 'Tułów nad stopami',
+    name: tt('Tułów nad stopami'),
     value: r1(Math.abs(shift)),
     unit: '%',
     status: Math.abs(shift) > 3 ? 'warn' : 'good',
-    text: Math.abs(shift) > 3 ? `Tułów przesunięty w ${shift < 0 ? 'prawą' : 'lewą'} stronę względem stóp.` : 'Tułów nad środkiem stóp.',
+    text: Math.abs(shift) > 3 ? ttf('Tułów przesunięty w {0} stronę względem stóp.', shift < 0 ? tt('prawą') : tt('lewą')) : tt('Tułów nad środkiem stóp.'),
   });
   for (const [s, name] of [[L, 'lewe'], [R, 'prawe']] as const) {
     const d = kneeDev(p[s.hip], p[s.knee], p[s.ank], midX);
     const bad = Math.abs(d) > 6;
     out.push({
       id: `knee-${name}`,
-      name: `Kolano ${name}`,
+      name: ttf('Kolano {0}', name),
       value: r1(Math.abs(d)),
       unit: '°',
       status: bad ? 'warn' : 'good',
-      text: bad ? (d > 0 ? `Kolano schodzi do środka o ${pl(d)}° (koślawość).` : `Kolano odchodzi na zewnątrz o ${pl(-d)}° (szpotawość).`) : 'Kolano w linii biodra i kostki.',
+      text: bad ? (d > 0 ? ttf('Kolano schodzi do środka o {0}° (koślawość).', pl(d)) : ttf('Kolano odchodzi na zewnątrz o {0}° (szpotawość).', pl(-d))) : tt('Kolano w linii biodra i kostki.'),
       tip: bad
-        ? 'Na stojąco to często budowa kości, a nie błąd. W przysiadzie Pion sprawdzi, czy kolana idą nad stopami.'
+        ? tt('Na stojąco to często budowa kości, a nie błąd. W przysiadzie Pion sprawdzi, czy kolana idą nad stopami.')
         : undefined,
     });
     lines.push({ a: p[s.hip], b: p[s.knee], kind: 'seg' }, { a: p[s.knee], b: p[s.ank], kind: 'seg' });
@@ -144,8 +144,8 @@ export function side(p: Pose): PostureResult {
   const lines: PostureResult['lines'] = [];
   const vis = (s: typeof L | typeof R) => [s.ear, s.sh, s.hip, s.knee, s.ank].reduce((a, i) => a + (p[i]?.v ?? 0), 0);
   const s = vis(L) >= vis(R) ? L : R;
-  if (!visible(p, [s.ear, s.sh, s.hip, s.knee, s.ank])) return { view: 'side', findings: [], lines, problem: 'Na zdjęciu nie widać całej sylwetki od ucha po kostkę.' };
-  if (guessView(p) !== 'side') return { view: 'side', findings: [], lines, problem: 'To zdjęcie wygląda na zrobione przodem. Tu potrzebne jest zdjęcie z boku.' };
+  if (!visible(p, [s.ear, s.sh, s.hip, s.knee, s.ank])) return { view: 'side', findings: [], lines, problem: tt('Na zdjęciu nie widać całej sylwetki od ucha po kostkę.') };
+  if (guessView(p) !== 'side') return { view: 'side', findings: [], lines, problem: tt('To zdjęcie wygląda na zrobione przodem. Tu potrzebne jest zdjęcie z boku.') };
   const ear = p[s.ear], sh = p[s.sh], hip = p[s.hip], knee = p[s.knee], ank = p[s.ank];
   const facing = p[0].x >= ear.x ? 1 : -1;
   const H = ank.y - ear.y;
@@ -155,25 +155,25 @@ export function side(p: Pose): PostureResult {
   const head = deg(Math.atan2((ear.x - sh.x) * facing, sh.y - ear.y));
   out.push({
     id: 'head',
-    name: 'Głowa nad barkami',
+    name: tt('Głowa nad barkami'),
     value: r1(Math.max(0, head)),
     unit: '°',
     status: head > 18 ? 'warn' : 'good',
-    text: head > 18 ? `Głowa wysunięta do przodu: ucho ${pl(head)}° przed linią barku.` : 'Ucho mniej więcej nad barkiem.',
+    text: head > 18 ? ttf('Głowa wysunięta do przodu: ucho {0}° przed linią barku.', pl(head)) : tt('Ucho mniej więcej nad barkiem.'),
     tip:
       head > 18
-        ? 'U dorosłych wysunięta głowa wiąże się z bólem szyi, a ćwiczenia (wzmacnianie głębokich zginaczy szyi i mięśni między łopatkami) zmniejszają ją. Dodaj wiosłowanie do planu i cofanie brody 2 × 10 dziennie.'
+        ? tt('U dorosłych wysunięta głowa wiąże się z bólem szyi, a ćwiczenia (wzmacnianie głębokich zginaczy szyi i mięśni między łopatkami) zmniejszają ją. Dodaj wiosłowanie do planu i cofanie brody 2 × 10 dziennie.')
         : undefined,
   });
   const hipAhead = fwd(hip) - (fwd(sh) + fwd(ank)) / 2;
   out.push({
     id: 'sway',
-    name: 'Biodra względem linii pionu',
+    name: tt('Biodra względem linii pionu'),
     value: r1(Math.abs(hipAhead)),
     unit: '%',
     status: hipAhead > 3 ? 'warn' : 'good',
-    text: hipAhead > 3 ? 'Biodra wysunięte przed linię barków i kostek, tułów odchylony do tyłu.' : 'Bark, biodro i kostka blisko jednej linii.',
-    tip: hipAhead > 3 ? 'Wzmacniaj mięśnie brzucha i pośladków (deska, hip thrust) i ćwicz stanie z ciężarem na całej stopie.' : undefined,
+    text: hipAhead > 3 ? tt('Biodra wysunięte przed linię barków i kostek, tułów odchylony do tyłu.') : tt('Bark, biodro i kostka blisko jednej linii.'),
+    tip: hipAhead > 3 ? tt('Wzmacniaj mięśnie brzucha i pośladków (deska, hip thrust) i ćwicz stanie z ciężarem na całej stopie.') : undefined,
   });
   const hyper = 180 - angle(hip, knee, ank);
   const t = (knee.y - hip.y) / (ank.y - hip.y || 1);
@@ -181,12 +181,12 @@ export function side(p: Pose): PostureResult {
   const over = behind ? hyper : 0;
   out.push({
     id: 'knee-hyper',
-    name: 'Kolana w wyproście',
+    name: tt('Kolana w wyproście'),
     value: r1(over),
     unit: '°',
     status: over > 5 ? 'warn' : 'good',
-    text: over > 5 ? `Kolano przeprostowane o ${pl(over)}°.` : 'Kolano wyprostowane bez przeprostu.',
-    tip: over > 5 ? 'Stój z lekko odblokowanymi kolanami. W ćwiczeniach kończ wyprost bez „zamykania” kolana.' : undefined,
+    text: over > 5 ? ttf('Kolano przeprostowane o {0}°.', pl(over)) : tt('Kolano wyprostowane bez przeprostu.'),
+    tip: over > 5 ? tt('Stój z lekko odblokowanymi kolanami. W ćwiczeniach kończ wyprost bez „zamykania” kolana.') : undefined,
   });
   lines.push(
     { a: { x: ank.x, y: ank.y }, b: { x: ank.x, y: ear.y - H * 0.08 }, kind: 'plumb' },
@@ -203,8 +203,8 @@ export function analyzePosture(p: Pose, view: PostureView): PostureResult {
 }
 
 export const POSTURE_SOURCES: { text: string; ref: string; doi: string }[] = [
-  { text: 'Wysunięta głowa wiąże się z bólem szyi u dorosłych i starszych, ale nie u nastolatków.', ref: 'Mahmoud i in. 2019, Curr Rev Musculoskelet Med', doi: '10.1007/s12178-019-09594-y' },
-  { text: 'Ćwiczenia zmniejszają wysunięcie głowy i umiarkowanie zmniejszają ból szyi.', ref: 'Sheikhhoseini i in. 2018, J Manipulative Physiol Ther', doi: '10.1016/j.jmpt.2018.02.002' },
-  { text: 'Związek postawy w płaszczyźnie strzałkowej z bólem pleców jest niepewny; wytrzymałość mięśni tułowia wydaje się ważniejsza.', ref: 'Potthoff i in. 2018, J Pediatr Rehabil Med', doi: '10.3233/PRM-170526' },
-  { text: 'Część cech postawy stojącej (wysunięta głowa, „sway-back”) wiąże się z bólem szyi u młodzieży; badania są przekrojowe.', ref: 'Wirth i in. 2018, Chiropr Man Therap', doi: '10.1186/s12998-018-0206-y' },
+  { text: tt('Wysunięta głowa wiąże się z bólem szyi u dorosłych i starszych, ale nie u nastolatków.'), ref: tt('Mahmoud i in. 2019, Curr Rev Musculoskelet Med'), doi: '10.1007/s12178-019-09594-y' },
+  { text: tt('Ćwiczenia zmniejszają wysunięcie głowy i umiarkowanie zmniejszają ból szyi.'), ref: tt('Sheikhhoseini i in. 2018, J Manipulative Physiol Ther'), doi: '10.1016/j.jmpt.2018.02.002' },
+  { text: tt('Związek postawy w płaszczyźnie strzałkowej z bólem pleców jest niepewny; wytrzymałość mięśni tułowia wydaje się ważniejsza.'), ref: tt('Potthoff i in. 2018, J Pediatr Rehabil Med'), doi: '10.3233/PRM-170526' },
+  { text: tt('Część cech postawy stojącej (wysunięta głowa, „sway-back”) wiąże się z bólem szyi u młodzieży; badania są przekrojowe.'), ref: tt('Wirth i in. 2018, Chiropr Man Therap'), doi: '10.1186/s12998-018-0206-y' },
 ];

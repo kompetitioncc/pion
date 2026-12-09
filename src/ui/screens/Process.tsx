@@ -6,8 +6,9 @@ import { newId, saveSession, saveVideo } from '../../store/db';
 import { getKeepVideo, recordUse } from '../../store/prefs';
 import { Icon } from '../icons';
 import { drawPose } from '../overlay';
+import { tt, ttf, DS } from '../../i18n';
 
-const mb = (b: number) => (b / 1048576).toFixed(1).replace('.', ',');
+const mb = (b: number) => (b / 1048576).toFixed(1).replace('.', DS);
 
 export function Process() {
   const { pending, go, setPending, videoFor, toast } = useApp();
@@ -66,7 +67,7 @@ export function Process() {
         const id = newId();
         recordUse();
         await saveSession({ id, createdAt: Date.now(), analysis, thumbs });
-        if (getKeepVideo()) await saveVideo(id, pending.file).catch(() => toast('Brak miejsca na zapis nagrania'));
+        if (getKeepVideo()) await saveVideo(id, pending.file).catch(() => toast(tt('Brak miejsca na zapis nagrania')));
         videoFor[id] = pending.url;
         window.dispatchEvent(new Event('pion:sessions'));
         console.info(`analysis took ${Math.round(performance.now() - started)} ms`);
@@ -75,7 +76,7 @@ export function Process() {
       })
       .catch((e: Error) => {
         if (e.name === 'AbortError') return;
-        setErr(e.message || 'Nie udało się przeanalizować nagrania.');
+        setErr(e.message || tt('Nie udało się przeanalizować nagrania.'));
       });
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,12 +87,12 @@ export function Process() {
   const pct = prog ? (prog.total ? prog.done / prog.total : 0) : 0;
   const label =
     !prog
-      ? 'Przygotowanie nagrania'
+      ? tt('Przygotowanie nagrania')
       : prog.stage === 'model'
-        ? `Wczytywanie modelu ruchu: ${mb(prog.done)}${prog.total ? ` z ${mb(prog.total)}` : ''} MB`
+        ? ttf('Wczytywanie modelu ruchu: {0}{1} MB', mb(prog.done), prog.total ? ttf(' z {0}', mb(prog.total)) : '')
         : prog.stage === 'frames'
-          ? `Analiza klatek: ${prog.done} z ${prog.total}${eta !== null ? `, zostało około ${eta < 60 ? `${eta} s` : `${Math.ceil(eta / 60)} min`}` : ''}`
-          : `Kadry powtórzeń: ${prog.done} z ${prog.total}`;
+          ? ttf('Analiza klatek: {0} z {1}{2}', prog.done, prog.total, eta !== null ? ttf(', zostało około {0}', eta < 60 ? `${eta} s` : `${Math.ceil(eta / 60)} min`) : '')
+          : ttf('Kadry powtórzeń: {0} z {1}', prog.done, prog.total);
 
   return (
     <div className="wrap">
@@ -100,22 +101,21 @@ export function Process() {
         onClick={() => {
           setPending(null);
           go({ name: 'setup', ex: pending.ex });
-          toast('Analiza przerwana');
+          toast(tt('Analiza przerwana'));
         }}
       >
-        <Icon.back /> Przerwij
-      </button>
+        <Icon.back /> {' '}{tt('Przerwij')}</button>
       <div className="stage">
         <div className="screen" style={{ ['--ar' as string]: ar }}>
           <canvas ref={canvas} />
           <div className="hud">
             <span className="badge">{e.name}</span>
-            {prog?.stage === 'frames' && <span className="badge count">{count} powt.</span>}
+            {prog?.stage === 'frames' && <span className="badge count">{ttf('{0} powt.', count)}</span>}
           </div>
         </div>
         <div className="side">
-          <h1>Analizuję serię</h1>
-          <p className="muted">Każda klatka przechodzi przez model sylwetki na tym urządzeniu. Wideo nie jest nigdzie wysyłane.</p>
+          <h1>{tt('Analizuję serię')}</h1>
+          <p className="muted">{tt('Każda klatka przechodzi przez model sylwetki na tym urządzeniu. Wideo nie jest nigdzie wysyłane.')}</p>
           <div>
             <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
               <i style={{ width: `${pct * 100}%` }} />
@@ -127,12 +127,11 @@ export function Process() {
               <p>{err}</p>
               <div className="row" style={{ marginTop: 12 }}>
                 <button className="btn" onClick={() => go({ name: 'setup', ex: pending.ex })}>
-                  Wybierz inne nagranie
-                </button>
+                  {tt('Wybierz inne nagranie')}</button>
               </div>
             </div>
           )}
-          <p className="fine">Plik: {pending.name}</p>
+          <p className="fine">{ttf('Plik: {0}', pending.name)}</p>
         </div>
       </div>
     </div>

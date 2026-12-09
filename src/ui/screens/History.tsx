@@ -4,10 +4,11 @@ import { EXERCISES } from '../../engine/exercises';
 import type { ExerciseId } from '../../engine/types';
 import { listSessions, type SessionMeta } from '../../store/db';
 import { getCardio, type Cardio } from '../../store/training';
+import { tt, ttf, LOCALE, DS } from '../../i18n';
 
 export const scoreClass = (s: number | null) => (s === null ? '' : s >= 80 ? 's-good' : s >= 60 ? 's-warn' : 's-bad');
 export const fmtDate = (t: number) =>
-  new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function useSessions() {
   const [rows, setRows] = useState<SessionMeta[] | null>(null);
@@ -31,11 +32,11 @@ export function SessionList({ limit, rows: given }: { limit?: number; rows?: Ses
   const { go, plan } = useApp();
   const all = useSessions();
   const rows = given ?? all;
-  if (!rows) return <p className="muted">Wczytywanie…</p>;
+  if (!rows) return <p className="muted">{tt('Wczytywanie…')}</p>;
   if (!rows.length)
     return (
       <div className="panel">
-        <p>Tu pojawią się Twoje analizy. Wszystko zostaje na tym urządzeniu: wynik, szkielet ruchu, kadry powtórzeń i nagranie (możesz to wyłączyć w Koncie).</p>
+        <p>{tt('Tu pojawią się Twoje analizy. Wszystko zostaje na tym urządzeniu: wynik, szkielet ruchu, kadry powtórzeń i nagranie (możesz to wyłączyć w Koncie).')}</p>
       </div>
     );
   const cap = plan.active ? Infinity : 5;
@@ -49,11 +50,11 @@ export function SessionList({ limit, rows: given }: { limit?: number; rows?: Ses
             <div>
               <div className="t">
                 {EXERCISES[r.exercise].name}
-                {r.sample && <span className="tag">przykład</span>}
+                {r.sample && <span className="tag">{tt('przykład')}</span>}
               </div>
               <div className="s">
-                {fmtDate(r.createdAt)}, {r.reps} powt.{r.loadKg && EXERCISES[r.exercise].usesLoad ? `, ${r.loadKg} kg` : ''}
-                {locked ? ', starsze analizy w planie Pro' : ''}
+                {fmtDate(r.createdAt)}, {ttf('{0} powt.', r.reps)}{r.loadKg && EXERCISES[r.exercise].usesLoad ? `, ${r.loadKg} kg` : ''}
+                {locked ? tt(', starsze analizy w planie Pro') : ''}
               </div>
             </div>
             <span className={`score-pill ${scoreClass(r.score)}`}>{r.score ?? '–'}</span>
@@ -77,14 +78,14 @@ function Trend({ rows }: { rows: SessionMeta[] }) {
   }, []);
   const pts = [...rows].filter((r) => r.score !== null).reverse();
   const H = 220, m = { l: 36, r: 16, t: 16, b: 30 };
-  if (pts.length < 2) return <p className="muted">Trend pojawi się po drugiej analizie tego ćwiczenia.</p>;
+  if (pts.length < 2) return <p className="muted">{tt('Trend pojawi się po drugiej analizie tego ćwiczenia.')}</p>;
   const x = (i: number) => m.l + (i * (w - m.l - m.r)) / (pts.length - 1);
   const y = (s: number) => m.t + ((100 - s) * (H - m.t - m.b)) / 60;
   const ys = [100, 80, 60, 40].filter((v) => v >= 40);
   const clampS = (s: number) => Math.max(40, s);
   return (
     <div className="fig" ref={ref} style={{ minHeight: H }}>
-      <svg role="img" aria-label="Wynik techniki w kolejnych sesjach">
+      <svg role="img" aria-label={tt('Wynik techniki w kolejnych sesjach')}>
         {ys.map((v) => (
           <g key={v}>
             <line x1={m.l} x2={w - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" />
@@ -105,7 +106,7 @@ function Trend({ rows }: { rows: SessionMeta[] }) {
         {pts.map((p, i) =>
           i === 0 || i === pts.length - 1 || (w > 520 && i % Math.ceil(pts.length / 6) === 0) ? (
             <text key={'d' + p.id} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}>
-              {new Date(p.createdAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}
+              {new Date(p.createdAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}
             </text>
           ) : null,
         )}
@@ -114,9 +115,9 @@ function Trend({ rows }: { rows: SessionMeta[] }) {
   );
 }
 
-const CARDIO_NAME: Record<string, string> = { Run: 'Bieg', Ride: 'Rower', Walk: 'Marsz', Hike: 'Wędrówka', Swim: 'Pływanie', Rowing: 'Wioślarz', VirtualRide: 'Rower (trenażer)', VirtualRun: 'Bieg (bieżnia)', Elliptical: 'Orbitrek' };
+const CARDIO_NAME: Record<string, string> = { Run: tt('Bieg'), Ride: tt('Rower'), Walk: tt('Marsz'), Hike: tt('Wędrówka'), Swim: tt('Pływanie'), Rowing: tt('Wioślarz'), VirtualRide: tt('Rower (trenażer)'), VirtualRun: tt('Bieg (bieżnia)'), Elliptical: tt('Orbitrek') };
 export const cardioName = (t: string) => CARDIO_NAME[t] ?? t;
-const num = (v: number) => Math.round(v).toLocaleString('pl-PL');
+const num = (v: number) => Math.round(v).toLocaleString(LOCALE);
 
 /** Training days: every analysis and imported cardio activity, grouped by date, with the day's volume. */
 function Journal({ rows }: { rows: SessionMeta[] }) {
@@ -141,7 +142,7 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
   if (!days.length) return null;
   return (
     <section className="section">
-      <h2 style={{ marginBottom: 12 }}>Dziennik</h2>
+      <h2 style={{ marginBottom: 12 }}>{tt('Dziennik')}</h2>
       <div className="log">
         {days.map((d) => {
           const sets = d.s.reduce((a, r) => a + Math.max(1, r.sets.length), 0);
@@ -149,14 +150,14 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
           const vol = d.s.reduce((a, r) => a + (EXERCISES[r.exercise].usesLoad ? r.loadKg * r.reps : 0), 0);
           const min = d.c.reduce((a, c) => a + c.movingS / 60, 0);
           const sum = [
-            sets ? `${sets} ${sets === 1 ? 'seria' : sets < 5 ? 'serie' : 'serii'}` : '',
-            reps ? `${reps} powt.` : '',
-            vol ? `${num(vol)} kg objętości` : '',
-            min ? `${num(min)} min cardio` : '',
+            sets ? `${sets} ${sets === 1 ? tt('seria') : sets < 5 ? tt('serie') : tt('serii')}` : '',
+            reps ? ttf('{0} powt.', reps) : '',
+            vol ? ttf('{0} kg objętości', num(vol)) : '',
+            min ? ttf('{0} min cardio', num(min)) : '',
           ].filter(Boolean);
           return (
             <div className="log-day" key={d.t}>
-              <h3>{new Date(d.t).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+              <h3>{new Date(d.t).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
               <p className="log-sum">{sum.join(' · ')}</p>
               <div className="list">
                 {d.s.map((r) => (
@@ -165,9 +166,9 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
                     <div>
                       <div className="t">{EXERCISES[r.exercise].name}</div>
                       <div className="s">
-                        {r.sets.length > 1 ? r.sets.join(' + ') : r.reps} powt.
+                        {ttf('{0} powt.', r.sets.length > 1 ? r.sets.join(' + ') : r.reps)}
                         {r.loadKg && EXERCISES[r.exercise].usesLoad ? `, ${r.loadKg} kg` : ''}
-                        {r.fresh ? `, ${r.fresh.toFixed(2).replace('.', ',')} m/s` : ''}
+                        {r.fresh ? `, ${r.fresh.toFixed(2).replace('.', DS)} m/s` : ''}
                       </div>
                     </div>
                     <span className={`score-pill ${scoreClass(r.score)}`}>{r.score ?? '–'}</span>
@@ -180,11 +181,11 @@ function Journal({ rows }: { rows: SessionMeta[] }) {
                       <div className="t">{c.name || cardioName(c.type)}</div>
                       <div className="s">
                         {cardioName(c.type)}, {num(c.movingS / 60)} min
-                        {c.distanceM ? `, ${(c.distanceM / 1000).toFixed(1).replace('.', ',')} km` : ''}
-                        {c.avgHr ? `, śr. tętno ${num(c.avgHr)}` : ''}
+                        {c.distanceM ? `, ${(c.distanceM / 1000).toFixed(1).replace('.', DS)} km` : ''}
+                        {c.avgHr ? ttf(', śr. tętno {0}', num(c.avgHr)) : ''}
                       </div>
                     </div>
-                    <span className="s strava">{c.kcal ? `${num(c.kcal)} kcal` : 'Strava'}</span>
+                    <span className="s strava">{c.kcal ? `${num(c.kcal)} kcal` : tt('Strava')}</span>
                   </div>
                 ))}
               </div>
@@ -207,11 +208,11 @@ export function History() {
     <div className="wrap">
       <div className="top">
         <div>
-          <h1>Historia</h1>
-          <p className="lede">Wynik techniki w kolejnych sesjach. Dane są tylko na tym urządzeniu.</p>
+          <h1>{tt('Historia')}</h1>
+          <p className="lede">{tt('Wynik techniki w kolejnych sesjach. Dane są tylko na tym urządzeniu.')}</p>
         </div>
         {kinds.length > 1 && (
-          <div className="seg" role="group" aria-label="Ćwiczenie">
+          <div className="seg" role="group" aria-label={tt('Ćwiczenie')}>
             {kinds.map((k) => (
               <button key={k} aria-pressed={k === cur} onClick={() => setEx(k)}>
                 {EXERCISES[k].name}
@@ -229,19 +230,19 @@ export function History() {
           <div className="stats">
             <div className="stat">
               <b>{filtered.length}</b>
-              <span>sesji</span>
+              <span>{tt('sesji')}</span>
             </div>
             <div className="stat">
               <b>{filtered.reduce((a, r) => a + r.reps, 0)}</b>
-              <span>powtórzeń</span>
+              <span>{tt('powtórzeń')}</span>
             </div>
             <div className="stat">
               <b>{scores.length ? Math.max(...scores) : '–'}</b>
-              <span>najlepszy wynik</span>
+              <span>{tt('najlepszy wynik')}</span>
             </div>
             <div className="stat">
               <b>{scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : '–'}</b>
-              <span>średni wynik</span>
+              <span>{tt('średni wynik')}</span>
             </div>
           </div>
         </div>
