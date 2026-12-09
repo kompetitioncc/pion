@@ -130,3 +130,30 @@ describe('accounts', () => {
     expect(await (await call('/api/me')).text()).toContain('beta');
   });
 });
+
+describe('App Review and the beta in the native app', () => {
+  it('signs the review account in with its fixed code, sending no e-mail', async () => {
+    mockFetch();
+    const { call } = setup({ REVIEW_EMAIL: 'review@pion.test', REVIEW_CODE: '246810' });
+    expect((await call('/api/auth/email/start', { method: 'POST', body: JSON.stringify({ email: 'Review@pion.test' }) })).status).toBe(200);
+    expect(mails).toHaveLength(0);
+    expect((await call('/api/auth/email/verify', { method: 'POST', body: JSON.stringify({ email: 'review@pion.test', code: '111111' }) })).status).toBe(400);
+    const r = await call('/api/auth/email/verify', { method: 'POST', body: JSON.stringify({ email: 'review@pion.test', code: '246810' }) });
+    expect(r.status).toBe(200);
+    // anyone else still gets a real code by e-mail
+    await signIn(call, 'other@pion.test');
+    expect(mails).toHaveLength(1);
+  });
+
+  it('lets the app through the beta gate with the invite hash in a header', async () => {
+    mockFetch();
+    const { call } = setup({ BETA: '1', BETA_CODES: 'ALPHA' });
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pion-beta:ALPHA'));
+    const h = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    expect((await call('/api/auth/providers')).status).toBe(401);
+    expect((await call('/api/auth/providers', { headers: { 'x-pion-invite': 'f'.repeat(64) } })).status).toBe(401);
+    const ok = await call('/api/auth/providers', { headers: { 'x-pion-invite': h, origin: 'https://app.test' } });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('access-control-allow-headers')).toContain('x-pion-invite');
+  });
+});

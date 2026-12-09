@@ -1,4 +1,4 @@
-import { clearChat } from '../../coach/chat';
+import { clearChat, coachConsent, setCoachConsent } from '../../coach/chat';
 import { useEffect, useState } from 'react';
 import { COPYRIGHT } from '../../legal/docs';
 import { useApp } from '../../App';
@@ -267,6 +267,7 @@ export function Account() {
           {billing.kind === 'beta' && (
             <p className="small">{tt('W becie możesz sam wysłać zespołowi wybraną analizę (szkielet ruchu, wyniki i Twoje poprawki, opcjonalnie nagranie), żeby pomóc dopracować model. Bez Twojego kliknięcia nic nie jest wysyłane, a wysłaną analizę wycofasz z jej raportu.')}</p>
           )}
+          <CoachConsentRow />
           <p className="muted small">{tt('Konto jest dobrowolne: zalogowanie zapisuje historię analiz (bez nagrań wideo), treningi i plan na serwerze Pion, żeby nie zginęły przy zmianie telefonu. Nie używamy analityki ani reklam. Płatności obsługuje App Store, Google Play lub Stripe; nie widzimy danych karty.')}</p>
           {!confirm ? (
             <div>
@@ -309,6 +310,17 @@ export function Account() {
         </div>
       </div>
       {bug && <BugSheet onClose={() => setBug(false)} screen="account" />}
+    </div>
+  );
+}
+
+function CoachConsentRow() {
+  const [on, setOn] = useState(coachConsent);
+  if (!on) return <p className="small">{tt('Trener AI wysyła pytanie i podsumowanie Twoich danych do Anthropic dopiero po Twojej zgodzie, udzielanej przy pierwszym otwarciu.')}</p>;
+  return (
+    <div className="row" style={{ justifyContent: 'space-between' }}>
+      <p className="small" style={{ flex: '1 1 260px' }}>{tt('Zgoda na trenera AI: pytania i podsumowanie Twoich danych trafiają do Anthropic, PBC.')}</p>
+      <button className="btn" onClick={() => { setCoachConsent(false); clearChat(); setOn(false); }}>{tt('Wycofaj zgodę')}</button>
     </div>
   );
 }

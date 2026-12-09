@@ -1,0 +1,4 @@
+/* English permission prompts. Add en.lproj and pl.lproj to the App target in Xcode (see docs/APPSTORE.md). */
+"NSCameraUsageDescription" = "Pion uses the camera to analyse exercise technique live. The image is processed only on this device.";
+"NSMicrophoneUsageDescription" = "When you record a video from Pion, the camera also records sound. Pion does not analyse or send the sound.";
+"NSPhotoLibraryUsageDescription" = "Pion opens the video you pick from your library to analyse your technique. The video does not leave the device.";

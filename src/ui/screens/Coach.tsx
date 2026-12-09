@@ -3,7 +3,7 @@ import { useApp } from '../../App';
 import { Icon } from '../icons';
 import { accountsAvailable } from '../../auth/account';
 import { anyProvider, SignIn, useProviders, useUser } from './SignIn';
-import { ask, clearChat, coachStatus, gatherContext, MAX_QUESTION, saveChat, savedChat, type Msg, type Status } from '../../coach/chat';
+import { ask, clearChat, coachConsent, coachStatus, setCoachConsent, gatherContext, MAX_QUESTION, saveChat, savedChat, type Msg, type Status } from '../../coach/chat';
 import { tt, ttf } from '../../i18n';
 
 const STARTERS = [
@@ -25,7 +25,36 @@ export function Coach({ about }: { about?: string }) {
         </div>
       </Shell>
     );
-  return <Chat about={about} />;
+  return <Consent about={about} />;
+}
+
+function Consent({ about }: { about?: string }) {
+  const { go } = useApp();
+  const [ok, setOk] = useState(coachConsent);
+  if (ok) return <Chat about={about} />;
+  return (
+    <Shell>
+      <div className="panel" style={{ maxWidth: 620 }}>
+        <h2 className="as-h3">{tt('Zanim zapytasz')}</h2>
+        <p style={{ marginTop: 8 }}>
+          {tt('Trenera AI obsługuje model Claude firmy Anthropic, PBC (USA). Gdy zadasz pytanie, Pion wyśle do Anthropic treść rozmowy i krótkie podsumowanie Twoich danych z aplikacji:')}</p>
+        <ul className="small" style={{ margin: '8px 0 0 18px' }}>
+          <li>{tt('wzrost i masę ciała,')}</li>
+          <li>{tt('cel, poziom i najbliższe dni planu,')}</li>
+          <li>{tt('wyniki i uwagi z ostatnich analiz,')}</li>
+          <li>{tt('ostatnie treningi: ćwiczenia, serie, powtórzenia, ciężary.')}</li>
+        </ul>
+        <p className="small muted" style={{ marginTop: 8 }}>
+          {tt('Nie wysyłamy imienia, e-maila, nagrań ani schorzeń zaznaczonych w planie. Anthropic nie używa tych danych do trenowania modeli. Zgodę wycofasz w Koncie.')}{' '}
+          <a href="#prywatnosc">{tt('Polityka prywatności')}</a>
+        </p>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="btn primary" onClick={() => { setCoachConsent(true); setOk(true); }}>{tt('Zgadzam się, przejdź do trenera')}</button>
+          <button className="btn ghost" onClick={() => go({ name: 'home' })}>{tt('Nie teraz')}</button>
+        </div>
+      </div>
+    </Shell>
+  );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

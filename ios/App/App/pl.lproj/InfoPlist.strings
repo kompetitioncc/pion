@@ -1,0 +1,4 @@
+/* Polish permission prompts (same as Info.plist). */
+"NSCameraUsageDescription" = "Pion używa kamery, żeby analizować technikę ćwiczeń na żywo. Obraz jest przetwarzany tylko na tym urządzeniu.";
+"NSMicrophoneUsageDescription" = "Nagrywając wideo z poziomu Pion, aparat zapisuje też dźwięk. Pion nie analizuje ani nie wysyła dźwięku.";
+"NSPhotoLibraryUsageDescription" = "Pion otwiera wybrane nagranie z galerii, żeby przeanalizować technikę. Wideo nie opuszcza urządzenia.";

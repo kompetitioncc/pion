@@ -7,7 +7,7 @@ import type { Session } from '../store/db';
 import { mergeCardio, type Cardio } from '../store/training';
 import { tt, ttf, DS } from '../i18n';
 
-const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+import { API, inviteHeader, withInvite } from '../api';
 const SCHEME = 'app.pion.technika';
 const K = { token: 'pion.strava', synced: 'pion.strava.synced', sent: 'pion.strava.sent' };
 
@@ -45,7 +45,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   if (!token) throw new Error(tt('Najpierw połącz konto Strava.'));
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...inviteHeader(), authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401) {
@@ -63,7 +63,7 @@ export async function connectStrava() {
   if (!API) throw new Error(tt('Strava działa po podłączeniu serwera Pion (VITE_API_URL).'));
   if (Capacitor.isNativePlatform()) {
     const { Browser } = await import('@capacitor/browser');
-    await Browser.open({ url: `${API}/api/strava/connect?mobile=1&returnUrl=${encodeURIComponent(`${SCHEME}://strava`)}` });
+    await Browser.open({ url: withInvite(`${API}/api/strava/connect?mobile=1&returnUrl=${encodeURIComponent(`${SCHEME}://strava`)}`) });
     return;
   }
   const back = location.origin + location.pathname;

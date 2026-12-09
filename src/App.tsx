@@ -19,6 +19,10 @@ import { Setup } from './ui/screens/Setup';
 import { Trim } from './ui/screens/Trim';
 import { Workout } from './ui/screens/Workout';
 import { Coach } from './ui/screens/Coach';
+import { Invite } from './ui/screens/Invite';
+import { invite } from './api';
+import { BETA } from './beta/contrib';
+import { Capacitor } from '@capacitor/core';
 import { tt, ttf } from './i18n';
 import { listenNativeAuth, takeAuthReturn } from './auth/account';
 import { startSync } from './auth/sync';
@@ -81,6 +85,8 @@ function initialRoute(): Route {
 export function App() {
   const billing = useMemo(createBilling, []);
   const [route, setRoute] = useState<Route>(initialRoute);
+  // closed beta in the iOS and Android apps: the invite code first (the web app gets it from the gate)
+  const [needInvite, setNeedInvite] = useState(() => BETA && Capacitor.isNativePlatform() && !invite());
   const [plan, setPlan] = useState<Plan>(FREE);
   const [why, setWhy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -158,6 +164,9 @@ export function App() {
     route, go, plan, setPlan, billing, toast, pending, setPending, videoFor, blocked,
     paywall: (reason) => setWhy(reason ?? ''),
   };
+
+  if (needInvite && route.name !== 'terms' && route.name !== 'privacy')
+    return <Invite onDone={() => setNeedInvite(false)} />;
 
   const tab =
     route.name === 'terms' || route.name === 'privacy'

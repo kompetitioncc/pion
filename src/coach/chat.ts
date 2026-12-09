@@ -1,6 +1,6 @@
 // Talking to the coach: gathers the data summary, sends the conversation, reads the streamed answer.
 // The last conversation is kept on this device only (localStorage), so it survives leaving the screen.
-import { API } from '../api';
+import { API, inviteHeader } from '../api';
 import { sessionToken } from '../auth/account';
 import { lang, tt } from '../i18n';
 import { getSession, listSessions } from '../store/db';
@@ -27,9 +27,15 @@ export function savedChat(): { msgs: Msg[]; focus?: string } {
 export const saveChat = (msgs: Msg[], focus?: string) => localStorage.setItem(KEY, JSON.stringify({ msgs: msgs.slice(-40), focus }));
 export const clearChat = () => localStorage.removeItem(KEY);
 
+// Consent to send questions and the data summary to Anthropic (App Store 5.1.2(i): explicit permission before
+// personal data goes to a third-party AI). Asked once per device; withdrawn in Account.
+const OK = 'pion.coachOk';
+export const coachConsent = () => localStorage.getItem(OK) === '1';
+export const setCoachConsent = (on: boolean) => (on ? localStorage.setItem(OK, '1') : localStorage.removeItem(OK));
+
 const headers = (): Record<string, string> => {
   const t = sessionToken();
-  return t ? { 'x-pion-session': t } : {};
+  return { ...inviteHeader(), ...(t ? { 'x-pion-session': t } : {}) };
 };
 
 export interface Status {

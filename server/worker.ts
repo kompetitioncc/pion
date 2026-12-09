@@ -446,7 +446,7 @@ export default {
     const cors: Record<string, string> = origins(env).includes(origin)
       ? {
           'access-control-allow-origin': origin,
-          'access-control-allow-headers': 'authorization, content-type, x-pion-session',
+          'access-control-allow-headers': 'authorization, content-type, x-pion-session, x-pion-invite',
           'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
           vary: 'origin',
         }

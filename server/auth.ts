@@ -27,6 +27,9 @@ export interface AuthEnv {
   APPLE_TEAM_ID?: string;
   APPLE_KEY_ID?: string;
   APPLE_PRIVATE_KEY?: string;
+  /** App Review: this address signs in with REVIEW_CODE, no e-mail is sent (both secrets; leave unset otherwise). */
+  REVIEW_EMAIL?: string;
+  REVIEW_CODE?: string;
 }
 
 export interface User {
@@ -127,6 +130,14 @@ async function emailStart(req: Request, env: AuthEnv) {
   const b = await jsonBody<{ email?: string; lang?: string }>(req, 2048);
   const email = normEmail(b.email);
   if (!EMAIL.test(email)) throw new HttpError(400, 'Podaj poprawny adres e-mail.');
+  if (env.REVIEW_EMAIL && env.REVIEW_CODE && /^\d{6}$/.test(env.REVIEW_CODE) && email === normEmail(env.REVIEW_EMAIL)) {
+    const salt = rand(12);
+    await d
+      .prepare('INSERT INTO otp (email, code_hash, expires_at, attempts, sent_at) VALUES (?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at')
+      .bind(email, `${salt}:${await sha256hex(`${salt}:${env.REVIEW_CODE}`)}`, Date.now() + OTP_TTL, Date.now())
+      .run();
+    return { ok: true };
+  }
   const prev = await d.prepare('SELECT sent_at FROM otp WHERE email = ?').bind(email).first<{ sent_at: number }>();
   if (prev && Date.now() - prev.sent_at < 60e3) throw new HttpError(429, 'Kod został już wysłany. Nowy możesz wysłać za minutę.');
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');

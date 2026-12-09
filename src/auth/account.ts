@@ -1,7 +1,7 @@
 // The account on this device: sign-in (e-mail code, Apple, Google, Facebook), the session token, sign-out
 // and deletion. Signed in, the history is kept on the account and synced between devices (./sync.ts).
 import { Capacitor } from '@capacitor/core';
-import { API } from '../api';
+import { API, inviteHeader, withInvite } from '../api';
 import { BETA } from '../billing/billing';
 import { lang, tt } from '../i18n';
 
@@ -56,7 +56,7 @@ export async function authed<T>(path: string, init: RequestInit = {}): Promise<T
   const token = sessionToken();
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { credentials: API ? 'omit' : 'same-origin', ...init, headers: { ...(init.headers as object), ...(token ? { 'x-pion-session': token } : {}) } });
+    res = await fetch(`${API}${path}`, { credentials: API ? 'omit' : 'same-origin', ...init, headers: { ...inviteHeader(), ...(init.headers as object), ...(token ? { 'x-pion-session': token } : {}) } });
   } catch {
     throw new Error(tt('Brak połączenia z serwerem. Spróbuj ponownie.'));
   }
@@ -94,7 +94,7 @@ export async function verifyCode(email: string, code: string): Promise<User> {
 export async function signInWith(p: 'apple' | 'google' | 'facebook') {
   if (Capacitor.isNativePlatform()) {
     const { Browser } = await import('@capacitor/browser');
-    await Browser.open({ url: `${API}/api/auth/${p}/start?returnUrl=${encodeURIComponent(`${SCHEME}://auth`)}` });
+    await Browser.open({ url: withInvite(`${API}/api/auth/${p}/start?returnUrl=${encodeURIComponent(`${SCHEME}://auth`)}`) });
     return;
   }
   const back = location.origin + location.pathname;

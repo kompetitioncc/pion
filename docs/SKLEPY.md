@@ -52,12 +52,14 @@ Panel Stravy pokazuje się, gdy aplikacja ma `VITE_API_URL`; bez `STRAVA_CLIENT_
 
 ## 3. iPhone (App Store)
 
+> Aktualna, szczegółowa ścieżka (konta, logowanie, trener AI, etykieta prywatności, wpis PL/EN, notatki dla recenzenta): **`docs/APPSTORE.md`**. Poniżej skrót.
+
 1. App Store Connect: umowa „Paid Apps”, dane bankowe i podatkowe.
 2. Nowa aplikacja, Bundle ID `app.pion.technika` (jak w `capacitor.config.ts`).
 3. Subskrypcje → grupa „Pion Pro” → produkt `pion_pro_monthly`, 1 miesiąc, cena 29,99 zł, oferta wprowadzająca: darmowy tydzień. Lokalizacja PL i zrzut ekranu paywalla do recenzji.
 4. RevenueCat: projekt, aplikacja iOS (klucz In-App Purchase z App Store Connect), uprawnienie `pro`, oferta `default` z pakietem miesięcznym → `pion_pro_monthly`. Klucz publiczny SDK do `VITE_RC_IOS_KEY`.
 5. Xcode (`npx cap open ios`): zespół podpisujący, capability „In-App Purchase”, dodaj `App/PrivacyInfo.xcprivacy` do targetu (plik już jest w katalogu). Opisy uprawnień kamery, mikrofonu i galerii są w `Info.plist`.
-6. Etykieta prywatności: aplikacja nie zbiera danych; RevenueCat przetwarza historię zakupów i identyfikator, zadeklaruj je zgodnie z dokumentacją RevenueCat („App Functionality”, bez śledzenia).
+6. Etykieta prywatności: tabela w `docs/APPSTORE.md` §5 (konto, synchronizowana historia, pytania do trenera AI, zakupy).
 7. Test w Sandbox, potem TestFlight, potem recenzja.
 
 ## 4. Android (Google Play)
@@ -69,6 +71,8 @@ Panel Stravy pokazuje się, gdy aplikacja ma `VITE_API_URL`; bez `STRAVA_CLIENT_
 5. Formularz „Bezpieczeństwo danych”: brak zbieranych danych poza zakupami (RevenueCat). Ścieżka testów wewnętrznych z testerami licencji.
 
 ## 5. Wpisy w sklepach (PL)
+
+> Wersja aktualna (12 ćwiczeń, tryb treningu, trener AI, konto) jest w `docs/APPSTORE.md` §6; poniższy tekst to pierwsza wersja, do Google Play dostosuj tamten.
 
 - **Nazwa**: Pion: technika ćwiczeń
 - **Podtytuł (iOS)**: Trener techniki z kamery
@@ -98,6 +102,6 @@ Panel Stravy pokazuje się, gdy aplikacja ma `VITE_API_URL`; bez `STRAVA_CLIENT_
 - [ ] Paywall pokazuje cenę, okres, informację o odnawianiu i linki do regulaminu i prywatności (jest w `Paywall`).
 - [ ] „Przywróć zakup” działa (jest).
 - [ ] W aplikacjach mobilnych brak odnośników do płatności na stronie (kod używa tylko RevenueCat na platformach natywnych).
-- [ ] Usunięcie danych z poziomu aplikacji (Konto → Usuń wszystkie dane). Kont użytkowników nie ma, więc wymóg usuwania konta nie dotyczy.
+- [ ] Usunięcie danych z poziomu aplikacji (Konto → Usuń wszystkie dane) i usunięcie konta (Konto → Usuń konto), wymagane przez wytyczną 5.1.1(v).
 - [ ] Zastrzeżenie zdrowotne w raporcie i w opisie.
-- [ ] Konto demo dla recenzenta niepotrzebne; zostaw notatkę, że funkcje Pro można sprawdzić w Sandbox.
+- [ ] Konto demo dla recenzenta: sekrety `REVIEW_EMAIL` i `REVIEW_CODE`, treść notatki w `docs/APPSTORE.md` §7. Funkcje Pro w Sandbox.

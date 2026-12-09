@@ -19,7 +19,10 @@ run_worker_first = true
 
 [vars]
 BETA = "1"
-APP_ORIGINS = ""
+# the iOS (capacitor://localhost) and Android (https://localhost) apps call the API cross-origin
+APP_ORIGINS = "capacitor://localhost,https://localhost"
+# sign-in and Strava come back to the native app on this URL scheme (Info.plist, AndroidManifest)
+APP_SCHEME = "app.pion.technika"
 TRIAL_DAYS = "7"
 
 # Accounts (server/auth.ts) and synced history (server/sync.ts) use the same D1 and KV. Sign-in methods switch

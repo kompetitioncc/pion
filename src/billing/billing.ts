@@ -27,7 +27,7 @@ export interface Billing {
 
 export const FREE: Plan = { active: false, trial: false, renews: null, willRenew: false, source: 'none' };
 export const PRICE_FALLBACK = PRICE;
-const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+import { API, inviteHeader } from '../api';
 const LIC = 'pion.license';
 const CACHE = 'pion.plan';
 
@@ -68,7 +68,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const tok = store.get(LIC);
   const res = await fetch(API + path, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...init.headers },
+    headers: { 'content-type': 'application/json', ...inviteHeader(), ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...init.headers },
   });
   if (!res.ok) throw new Error((await res.text()) || ttf('Błąd serwera ({0})', res.status));
   return res.json() as Promise<T>;

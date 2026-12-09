@@ -24,9 +24,13 @@ async function valid(env: BetaEnv): Promise<Set<string>> {
   return new Set(await Promise.all(codes.map(hash)));
 }
 
+/** The invite, as its hash: the cookie set by the gate, or (in the iOS and Android apps, which have no cookie
+ *  for the server's site) the x-pion-invite header the app sends after the tester types the code. */
 function cookieOf(req: Request): string | null {
   const m = (req.headers.get('cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`));
-  return m ? m[1] : null;
+  if (m) return m[1];
+  const h = (req.headers.get('x-pion-invite') ?? '').trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(h) ? h : null;
 }
 
 function setCookie(h: string) {
