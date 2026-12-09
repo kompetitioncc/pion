@@ -17,6 +17,7 @@ import { Process } from './ui/screens/Process';
 import { Report } from './ui/screens/Report';
 import { Setup } from './ui/screens/Setup';
 import { Trim } from './ui/screens/Trim';
+import { Workout } from './ui/screens/Workout';
 import { tt, ttf } from './i18n';
 
 export type Route =
@@ -26,6 +27,7 @@ export type Route =
   | { name: 'process' }
   | { name: 'live'; ex: ExerciseId; profile: Profile }
   | { name: 'report'; id: string }
+  | { name: 'workout'; from?: { week: number; day: number }; ex?: ExerciseId }
   | { name: 'history' }
   | { name: 'plan' }
   | { name: 'posture' }
@@ -63,8 +65,8 @@ const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 
 // top-level tabs are reflected in the URL hash as plain names
-const TAB_HASH: Record<string, Route['name']> = { start: 'home', plan: 'plan', postawa: 'posture', historia: 'history', konto: 'account', regulamin: 'terms', prywatnosc: 'privacy' };
-const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', plan: 'plan', posture: 'postawa', history: 'historia', account: 'konto', terms: 'regulamin', privacy: 'prywatnosc' };
+const TAB_HASH: Record<string, Route['name']> = { start: 'home', trening: 'workout', plan: 'plan', postawa: 'posture', historia: 'history', konto: 'account', regulamin: 'terms', prywatnosc: 'privacy' };
+const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', workout: 'trening', plan: 'plan', posture: 'postawa', history: 'historia', account: 'konto', terms: 'regulamin', privacy: 'prywatnosc' };
 
 function initialRoute(): Route {
   const h = location.hash.replace('#', '');
@@ -175,6 +177,7 @@ export function App() {
           {route.name === 'process' && <Process />}
           {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
           {route.name === 'report' && <Report id={route.id} />}
+          {route.name === 'workout' && <Workout from={route.from} ex={route.ex} />}
           {route.name === 'plan' && <PlanScreen />}
           {route.name === 'posture' && <Posture />}
           {route.name === 'history' && <History />}

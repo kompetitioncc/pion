@@ -8,6 +8,7 @@ import { Icon } from '../icons';
 import { SessionList } from './History';
 import { itemText, nextDay, usePlan } from './Plan';
 import { tt, ttf, LOCALE } from '../../i18n';
+import { current } from '../../store/workout';
 
 const VIEW: Record<string, string> = { side: tt('z boku'), front: tt('z przodu'), oblique: tt('pod kątem') };
 
@@ -65,6 +66,15 @@ export function Home() {
           <Icon.plan />
         </button>
       )}
+
+      <button className="panel today-card item-like wk-start" onClick={() => go({ name: 'workout' })}>
+        <div>
+          <h2 className="as-h3">{current() ? tt('Wróć do treningu') : tt('Tryb treningu')}</h2>
+          <p className="small muted" style={{ marginTop: 4 }}>
+            {tt('Ciężar, nagranie serii, potwierdzenie powtórzeń i odliczanie przerwy, seria po serii.')}</p>
+        </div>
+        <Icon.train />
+      </button>
 
       <button className="panel today-card item-like" onClick={() => go({ name: 'posture' })}>
         <div>

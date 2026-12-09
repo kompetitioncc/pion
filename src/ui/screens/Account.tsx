@@ -6,6 +6,7 @@ import { PLAN_ROWS } from '../../billing/plans';
 import { clearSessions } from '../../store/db';
 import { clearPrefs, FREE_PER_WEEK, getKeepVideo, getProfile, getVoice, setKeepVideo, setProfile, setVoice, usesThisWeek } from '../../store/prefs';
 import { clearTraining } from '../../store/training';
+import { clearWorkouts } from '../../store/workout';
 import { Mark } from '../icons';
 import { StravaPanel } from './StravaPanel';
 import { BugSheet } from './Feedback';
@@ -278,6 +279,7 @@ export function Account() {
                     await clearSessions();
                     clearPrefs();
                     clearTraining();
+                    clearWorkouts();
                     try {
                       localStorage.setItem('pion.sample', '1');
                     } catch {

@@ -4,6 +4,7 @@ import { EXERCISES } from '../../engine/exercises';
 import type { ExerciseId } from '../../engine/types';
 import { listSessions, type SessionMeta } from '../../store/db';
 import { getCardio, type Cardio } from '../../store/training';
+import { finished, summary } from '../../store/workout';
 import { tt, ttf, LOCALE, DS } from '../../i18n';
 
 export const scoreClass = (s: number | null) => (s === null ? '' : s >= 80 ? 's-good' : s >= 60 ? 's-warn' : 's-bad');
@@ -247,8 +248,54 @@ export function History() {
           </div>
         </div>
       )}
+      <Workouts />
       <SessionList rows={filtered} />
       <Journal rows={rows ?? []} />
     </div>
+  );
+}
+
+/** Finished workouts from workout mode, newest first. */
+function Workouts() {
+  const [list, setList] = useState(finished);
+  useEffect(() => {
+    const on = () => setList(finished());
+    window.addEventListener('pion:workout', on);
+    return () => window.removeEventListener('pion:workout', on);
+  }, []);
+  if (!list.length) return null;
+  return (
+    <section className="section" aria-labelledby="h-wk">
+      <h2 id="h-wk" style={{ marginBottom: 12 }}>{tt('Treningi')}</h2>
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th className="l">{tt('Data')}</th>
+              <th className="l">{tt('Ćwiczenia')}</th>
+              <th>{tt('Serie')}</th>
+              <th>{tt('Powt.')}</th>
+              <th>{tt('Objętość')}</th>
+              <th>{tt('Czas')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.slice(0, 20).map((w) => {
+              const sm = summary(w);
+              return (
+                <tr key={w.id}>
+                  <td className="l">{fmtDate(w.startedAt)}</td>
+                  <td className="l">{sm.perEx.map((p) => EXERCISES[p.ex].name).join(', ')}</td>
+                  <td className="num">{sm.sets}</td>
+                  <td className="num">{sm.reps}</td>
+                  <td className="num">{sm.volume ? `${sm.volume} kg` : '–'}</td>
+                  <td className="num">{sm.minutes} min</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

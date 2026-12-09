@@ -51,6 +51,7 @@ export function nextDay(p: TrainingPlan | null, now = Date.now()): { day: PlanDa
 }
 
 function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; onStart: (ex: ExerciseId, kg?: number) => void; locked?: boolean }) {
+  const { go } = useApp();
   const isToday = sameDay(d.date, Date.now());
   return (
     <div className={`panel day${isToday ? ' today' : ''}`}>
@@ -62,6 +63,10 @@ function DayCard({ d, done, onStart, locked }: { d: PlanDay; done: Set<string>; 
             {d.kind && <span className="day-kind">{d.kind}</span>}
           </h3>
         </div>
+        {!locked && d.items.some((i) => i.ex !== 'cardio') && (
+          <button className="btn small-btn" onClick={() => go({ name: 'workout', from: { week: d.week, day: d.day } })}>
+            <Icon.train /> {' '}{tt('Zacznij trening')}</button>
+        )}
       </div>
       <div className="lifts">
         {d.items.map((i, k) => {

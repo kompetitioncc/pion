@@ -350,3 +350,23 @@ h2.as-h3{font-size:21px}
 .findings .dot{margin-top:4px}
 .limits{display:grid;gap:10px}
 .limits ul{margin:0;padding-left:18px;display:grid;gap:6px}
+
+/* workout mode */
+.wk-blocks{list-style:none;display:flex;gap:6px;overflow-x:auto;padding:4px 0 12px;margin:8px 0 4px}
+.wk-blocks li{flex:none;display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--muted)}
+.wk-blocks li.cur{border-color:var(--ink);color:var(--ink);font-weight:600}
+.wk-blocks li.done{background:var(--panel);text-decoration:line-through}
+.wk-card{display:grid;gap:16px;max-width:560px}
+.stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+.stepper .btn{justify-content:center;font-size:22px;min-height:48px;padding:0}
+.stepper .unit input{text-align:center;padding:0 40px 0 14px;font-family:var(--display);font-size:22px;font-weight:600}
+.wk-rest{justify-items:center;text-align:center}
+.wk-timer{position:relative;width:min(240px,64vw);aspect-ratio:1}
+.wk-timer svg{width:100%;height:100%;transform:rotate(-90deg)}
+.wk-timer circle{fill:none;stroke-width:8}
+.wk-timer .track{stroke:var(--line)}
+.wk-timer .bar{stroke:var(--plate);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.wk-timer span{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(48px,14vw,72px)}
+.wk-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+select.select{height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.stats .stat:last-child:nth-child(odd){grid-column:1/-1}

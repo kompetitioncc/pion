@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../App';
 import { Analyzer, type LiveState } from '../../engine/analyzer';
 import { EXERCISES } from '../../engine/exercises';
-import type { ExerciseId, Profile } from '../../engine/types';
+import type { Analysis, ExerciseId, Profile } from '../../engine/types';
 import { loadDetector } from '../../pose/detector';
 import { newId, saveSession } from '../../store/db';
 import { getVoice, recordUse, setVoice } from '../../store/prefs';
@@ -12,8 +12,9 @@ import { tt, ttf, LOCALE } from '../../i18n';
 
 const PHASE = { rest: tt('Gotowy'), down: tt('Opuszczanie'), up: tt('Podnoszenie') };
 
-export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
-  const { go, toast } = useApp();
+/** The camera with the live skeleton, rep counter and the last rep's checks; calls onDone with the set. */
+export function LiveCam({ ex, profile, onDone, doneLabel, children }: { ex: ExerciseId; profile: Profile; onDone: (a: Analysis, thumbs: string[]) => void; doneLabel?: string; children?: ReactNode }) {
+  const { toast } = useApp();
   const e = EXERCISES[ex];
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -109,25 +110,17 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facing]);
 
-  const finish = async () => {
+  const finish = () => {
     const a = an.current?.finish();
     if (!a || !a.reps.length) {
       toast(tt('Nie zarejestrowano żadnego powtórzenia'));
       return;
     }
-    const id = newId();
-    recordUse();
-    await saveSession({ id, createdAt: Date.now(), analysis: a, thumbs: thumbs.current });
-    window.dispatchEvent(new Event('pion:sessions'));
-    go({ name: 'report', id });
+    onDone(a, thumbs.current);
   };
 
   const rules = st?.lastRep?.rules ?? [];
   return (
-    <div className="wrap">
-      <button className="back" onClick={() => go({ name: 'setup', ex })}>
-        <Icon.back /> {e.name}
-      </button>
       <div className="stage">
         <div className="screen" style={{ ['--ar' as string]: ar }}>
           <video ref={video} playsInline muted style={{ opacity: 0 }} />
@@ -163,7 +156,7 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
           </div>
           <div className="row">
             <button className="btn primary" onClick={finish}>
-              {tt('Zakończ serię')}</button>
+              {doneLabel ?? tt('Zakończ serię')}</button>
             <button className="btn" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label={tt('Przełącz kamerę')}>
               <Icon.flip />
             </button>
@@ -179,9 +172,28 @@ export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
               />
               {tt('Liczenie głosem')}</label>
           </div>
+          {children}
           <p className="fine">{e.camera}</p>
         </div>
       </div>
+  );
+}
+
+export function Live({ ex, profile }: { ex: ExerciseId; profile: Profile }) {
+  const { go } = useApp();
+  const done = async (a: Analysis, thumbs: string[]) => {
+    const id = newId();
+    recordUse();
+    await saveSession({ id, createdAt: Date.now(), analysis: a, thumbs });
+    window.dispatchEvent(new Event('pion:sessions'));
+    go({ name: 'report', id });
+  };
+  return (
+    <div className="wrap">
+      <button className="back" onClick={() => go({ name: 'setup', ex })}>
+        <Icon.back /> {EXERCISES[ex].name}
+      </button>
+      <LiveCam ex={ex} profile={profile} onDone={done} />
     </div>
   );
 }
