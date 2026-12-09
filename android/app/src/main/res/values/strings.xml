@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pion</string>
+    <string name="title_activity_main">Pion</string>
+    <string name="package_name">app.pion.technika</string>
+    <string name="custom_url_scheme">app.pion.technika</string>
+</resources>

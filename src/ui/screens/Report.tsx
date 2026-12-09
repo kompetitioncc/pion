@@ -1,0 +1,647 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../../App';
+import { EXERCISES } from '../../engine/exercises';
+import { median } from '../../engine/geometry';
+import type { Analysis, Rep, Status } from '../../engine/types';
+import { deleteSession, getSession, type Session } from '../../store/db';
+import { Icon } from '../icons';
+import { ctxOf, drawOverlay, frameAt } from '../overlay';
+import { fmtDate, scoreClass } from './History';
+
+export const f1 = (v: number) => v.toFixed(1).replace('.', ',');
+export const f2 = (v: number) => v.toFixed(2).replace('.', ',');
+const statusOf = (s: number): Status => (s >= 80 ? 'good' : s >= 60 ? 'warn' : 'bad');
+export function verdict(s: number | null) {
+  if (s === null) return 'Brak pełnych powtórzeń';
+  if (s >= 85) return 'Bardzo dobra technika';
+  if (s >= 70) return 'Dobra technika, jest co dopracować';
+  if (s >= 55) return 'Technika wymaga pracy';
+  return 'Popraw technikę, zanim dołożysz ciężaru';
+}
+export function fatigue(vl: number) {
+  if (vl < 0.1) return 'mięśnie świeże';
+  if (vl < 0.2) return 'umiarkowane zmęczenie';
+  if (vl < 0.3) return 'wysokie zmęczenie';
+  return 'blisko upadku mięśniowego';
+}
+export const tempo = (r: { ecc: number; pause: number; con: number }) => `${f1(r.ecc)}–${f1(r.pause)}–${f1(r.con)}`;
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+/** Video (when still in memory) or skeleton replay, with the overlay drawn on top. */
+function Player({ a, url, rep, onTime }: { a: Analysis; url?: string; rep: Rep | null; onTime: (t: number) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [t, setT] = useState(rep?.tStart ?? a.frames[0]?.t ?? 0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(0.5);
+  const [ghost, setGhost] = useState(true);
+  const [labels, setLabels] = useState(true);
+  const t0 = a.frames[0]?.t ?? 0, t1 = a.frames[a.frames.length - 1]?.t ?? 0;
+  const hasGhost = !!EXERCISES[a.exercise].ghost?.views.includes(a.view);
+
+  const draw = useCallback(
+    (time: number) => {
+      const c = canvas.current;
+      if (!c) return;
+      const g = c.getContext('2d')!;
+      if (c.width !== a.width) {
+        c.width = a.width;
+        c.height = a.height;
+      }
+      const v = video.current;
+      if (v && v.readyState >= 2) {
+        g.drawImage(v, 0, 0, c.width, c.height);
+      } else {
+        g.fillStyle = '#16181c';
+        g.fillRect(0, 0, c.width, c.height);
+        const f = a.frames.find((x) => x.pose);
+        if (f?.pose) {
+          const ctx = ctxOf(a);
+          const floor = Math.max(f.pose[27 + ctx.side].y, f.pose[29 + ctx.side].y) + 8;
+          g.fillStyle = '#23262b';
+          g.fillRect(0, floor, c.width, c.height - floor);
+        }
+      }
+      drawOverlay(g, a, frameAt(a, time), { ghost, labels });
+    },
+    [a, ghost, labels],
+  );
+
+  useEffect(() => {
+    const v = video.current;
+    if (v) v.playbackRate = speed;
+  }, [speed]);
+
+  const tRef = useRef(t);
+  const playRef = useRef(playing);
+  playRef.current = playing;
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  const seekTo = (v: number) => {
+    tRef.current = v;
+    setT(v);
+    if (video.current) video.current.currentTime = v;
+  };
+
+  useEffect(() => {
+    if (rep) seekTo(rep.tStart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rep]);
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let shown = -1;
+    const loop = (now: number) => {
+      const v = video.current;
+      let time = tRef.current;
+      if (v) {
+        time = v.currentTime;
+        if (playRef.current && v.paused && !v.ended) v.play().catch(() => setPlaying(false));
+        if (!playRef.current && !v.paused) v.pause();
+        if (v.ended && playRef.current) setPlaying(false);
+      } else if (playRef.current) {
+        time += ((now - last) / 1000) * speedRef.current;
+        if (time >= t1) time = t0;
+      }
+      last = now;
+      tRef.current = time;
+      drawRef.current(time);
+      if (Math.abs(time - shown) > 0.03) {
+        shown = time;
+        setT(time);
+        onTime(time);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [t0, t1, onTime]);
+
+  return (
+    <div>
+      <div className="screen" style={{ ['--ar' as string]: `${a.width}/${a.height}` }}>
+        {url && <video ref={video} src={url} muted playsInline preload="auto" style={{ opacity: 0 }} />}
+        <canvas ref={canvas} aria-label="Nagranie z nałożonym szkieletem" />
+        <div className="hud">
+          <span className="badge">{url ? 'Twoje nagranie' : 'Odtworzenie ruchu (wideo nie jest zapisywane)'}</span>
+        </div>
+      </div>
+      <input
+        className="scrub"
+        type="range"
+        min={t0}
+        max={t1}
+        step={0.01}
+        value={t}
+        aria-label="Pozycja w nagraniu"
+        onChange={(e) => {
+          setPlaying(false);
+          seekTo(Number(e.target.value));
+        }}
+      />
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <button className="btn primary" onClick={() => setPlaying((p) => !p)} style={{ minWidth: 120 }}>
+          {playing ? 'Pauza' : 'Odtwórz'}
+        </button>
+        <div className="seg" role="group" aria-label="Prędkość odtwarzania">
+          {[0.25, 0.5, 1].map((s) => (
+            <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+              {String(s).replace('.', ',')}×
+            </button>
+          ))}
+        </div>
+        <div className="seg" role="group" aria-label="Warstwy">
+          {hasGhost && (
+            <button aria-pressed={ghost} onClick={() => setGhost((x) => !x)}>
+              Wzorzec
+            </button>
+          )}
+          <button aria-pressed={labels} onClick={() => setLabels((x) => !x)}>
+            Kąty
+          </button>
+        </div>
+      </div>
+      {hasGhost && <p className="fine" style={{ marginTop: 8 }}>Niebieska linia to wzorzec: Twoje proporcje ciała ustawione w poprawnej pozycji dla tej samej fazy ruchu.</p>}
+    </div>
+  );
+}
+
+/** The primary movement signal over time with each rep shaded by its score. */
+function Trace({ a, sel, onPick }: { a: Analysis; sel: number; onPick: (i: number) => void }) {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  const ex = EXERCISES[a.exercise];
+  const H = 260, m = { l: 48, r: 16, t: 28, b: 30 };
+  const pts = a.frames.filter((f) => f.s !== null);
+  if (!pts.length || !w) return <div className="fig" ref={ref} style={{ minHeight: H }} />;
+  const ratio = Math.abs(ex.start) < 3;
+  const vals = pts.map((f) => f.s!);
+  const lo = Math.min(...vals, ex.turn, ex.start), hi = Math.max(...vals, ex.turn, ex.start);
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || 1;
+  const x = (t: number) => m.l + ((t - t0) / (t1 - t0 || 1)) * (w - m.l - m.r);
+  const y = (v: number) => m.t + ((hi - v) / (hi - lo || 1)) * (H - m.t - m.b);
+  const fmt = (v: number) => (ratio ? `${Math.round(v * 100)}%` : `${Math.round(v)}°`);
+  const ticks = [lo, (lo + hi) / 2, hi];
+  const step = Math.max(1, Math.round(pts.length / Math.max(60, w / 2)));
+  const line = pts.filter((_, i) => i % step === 0).map((f) => `${x(f.t).toFixed(1)},${y(f.s!).toFixed(1)}`).join(' ');
+  const col: Record<Status, string> = { good: 'var(--good)', warn: 'var(--warn)', bad: 'var(--bad)' };
+  return (
+    <div className="fig" ref={ref} style={{ minHeight: H }}>
+      <svg role="img" aria-label={`${ex.signalName} w czasie`}>
+        {a.reps.map((r, i) => (
+          <g key={r.n} onClick={() => onPick(i)} style={{ cursor: 'pointer' }}>
+            <rect x={x(r.tStart)} width={Math.max(2, x(r.tEnd) - x(r.tStart))} y={m.t} height={H - m.t - m.b} fill={col[statusOf(r.score)]} opacity={i === sel ? 0.28 : 0.12} />
+            <text x={(x(r.tStart) + x(r.tEnd)) / 2} y={m.t - 8} textAnchor="middle" style={{ fontWeight: i === sel ? 700 : 400 }}>
+              {r.n}
+            </text>
+          </g>
+        ))}
+        {ticks.map((v, i) => (
+          <text key={i} x={m.l - 8} y={y(v) + 5} textAnchor="end">
+            {fmt(v)}
+          </text>
+        ))}
+        <line x1={m.l} x2={w - m.r} y1={y(ex.turn)} y2={y(ex.turn)} stroke="var(--plate)" strokeDasharray="5 5" />
+        <text x={w - m.r} y={y(ex.turn) - 6} textAnchor="end" style={{ fill: 'var(--plate)' }}>
+          cel
+        </text>
+        <polyline points={line} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
+        <text x={m.l} y={H - 8}>0 s</text>
+        <text x={w - m.r} y={H - 8} textAnchor="end">
+          {f1(t1 - t0)} s
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+/** Path of the load point per rep, in centimetres, equal scale on both axes. */
+function Path({ a, sel }: { a: Analysis; sel: number }) {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  const ex = EXERCISES[a.exercise];
+  const H = 300, pad = 34;
+  const ctx = ctxOf(a);
+  const k = a.cmPerPx ?? 0;
+  const paths = a.reps.map((r) => {
+    const out: { x: number; y: number }[] = [];
+    const first = a.frames[r.start].pose;
+    if (!first) return out;
+    const o = ex.load(first, ctx);
+    for (let i = r.start; i <= r.end; i++) {
+      const p = a.frames[i].pose;
+      if (!p) continue;
+      const q = ex.load(p, ctx);
+      out.push({ x: (q.x - o.x) * k * a.facing, y: (o.y - q.y) * k });
+    }
+    return out;
+  });
+  const all = paths.flat();
+  if (!all.length || !w) return <div className="fig" ref={ref} style={{ minHeight: H }} />;
+  const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  const x0 = Math.min(...xs, -5), x1 = Math.max(...xs, 5), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = Math.min((w - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (y1 - y0 || 1));
+  const cx = w / 2 - ((x0 + x1) / 2) * s, cy = H / 2 + ((y0 + y1) / 2) * s;
+  const X = (v: number) => cx + v * s, Y = (v: number) => cy - v * s;
+  const drift = paths[sel]?.length ? Math.max(...paths[sel].map((p) => Math.abs(p.x))) : 0;
+  return (
+    <div>
+      <div className="fig" ref={ref} style={{ minHeight: H }}>
+        <svg role="img" aria-label="Tor ruchu w centymetrach">
+          <line x1={X(0)} x2={X(0)} y1={pad / 2} y2={H - pad / 2} stroke="var(--plate)" strokeDasharray="5 5" />
+          {paths.map((p, i) => (
+            <polyline
+              key={i}
+              points={p.map((q) => `${X(q.x).toFixed(1)},${Y(q.y).toFixed(1)}`).join(' ')}
+              fill="none"
+              stroke={i === sel ? 'var(--plate)' : 'var(--muted)'}
+              strokeOpacity={i === sel ? 1 : 0.35}
+              strokeWidth={i === sel ? 3 : 1.5}
+            />
+          ))}
+          <text x={X(0) + 8} y={pad / 2 + 12} style={{ fill: 'var(--plate)' }}>
+            pion od startu
+          </text>
+          <text x={w - 8} y={H - 8} textAnchor="end">
+            {Math.round(y1 - y0)} cm w pionie
+          </text>
+        </svg>
+      </div>
+      <p className="small muted">
+        Powtórzenie {sel + 1}: największe odejście od pionu {Math.round(drift)} cm ({ex.loadName}).
+      </p>
+    </div>
+  );
+}
+
+export function Report({ id }: { id: string }) {
+  const { go, videoFor, plan, paywall, toast } = useApp();
+  const [s, setS] = useState<Session | null | undefined>(undefined);
+  const [sel, setSel] = useState(0);
+  const [picked, setPicked] = useState<Rep | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    getSession(id).then(setS).catch(() => setS(null));
+  }, [id]);
+  const onTime = useCallback(() => {}, []);
+  const a = s?.analysis;
+  const stats = useMemo(() => {
+    if (!a) return null;
+    const R = a.reps;
+    const mcv = R.map((r) => r.mcv).filter((v): v is number => v !== null);
+    const pw = R.map((r) => r.powerW).filter((v): v is number => v !== null);
+    const rom = R.map((r) => r.romCm).filter((v): v is number => v !== null);
+    return {
+      tempo: R.length ? tempo({ ecc: median(R.map((r) => r.ecc)), pause: median(R.map((r) => r.pause)), con: median(R.map((r) => r.con)) }) : '–',
+      mcv: mcv.length ? f2(mcv.reduce((x, y) => x + y, 0) / mcv.length) : null,
+      pw: pw.length ? Math.round(pw.reduce((x, y) => x + y, 0) / pw.length) : null,
+      rom: rom.length ? Math.round(median(rom)) : null,
+      maxV: mcv.length ? Math.max(...mcv) : 0,
+    };
+  }, [a]);
+
+  if (s === undefined) return <div className="wrap muted">Wczytywanie…</div>;
+  if (!s || !a || !stats)
+    return (
+      <div className="wrap">
+        <h1>Nie ma tej analizy</h1>
+        <p className="muted" style={{ marginTop: 8 }}>Mogła zostać usunięta.</p>
+        <button className="btn" style={{ marginTop: 16 }} onClick={() => go({ name: 'history' })}>
+          Historia
+        </button>
+      </div>
+    );
+
+  const ex = EXERCISES[a.exercise];
+  const rep = a.reps[sel] ?? null;
+  const issues = a.findings.filter((f) => f.worst !== 'good');
+  const fine = a.findings.filter((f) => f.worst === 'good');
+  const pro = plan.active;
+  const pick = (i: number) => {
+    setSel(i);
+    setPicked(a.reps[i]);
+  };
+
+  const pdf = async () => {
+    if (!pro) return paywall('Raport PDF jest w planie Pro.');
+    setBusy(true);
+    try {
+      const { makePdf } = await import('../../report/pdf');
+      await makePdf(s);
+    } catch (e) {
+      toast((e as Error).message || 'Nie udało się utworzyć PDF');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="wrap">
+      <button className="back" onClick={() => go({ name: 'history' })}>
+        <Icon.back /> Historia
+      </button>
+      <div className="top">
+        <div>
+          <h1>
+            {ex.name}
+            {s.sample && <span className="tag">Przykład</span>}
+          </h1>
+          <p className="lede">
+            {fmtDate(s.createdAt)}, ujęcie {a.view === 'side' ? 'z boku' : a.view === 'front' ? 'z przodu' : 'pod kątem'}
+            {ex.usesLoad && a.profile.loadKg ? `, ${a.profile.loadKg} kg` : ''}
+          </p>
+        </div>
+        <div className="row">
+          <button className="btn" onClick={pdf} disabled={busy}>
+            <Icon.file /> {busy ? 'Tworzenie PDF…' : 'Raport PDF'}
+            {!pro && <Icon.lock />}
+          </button>
+          <button
+            className="btn ghost danger"
+            onClick={async () => {
+              await deleteSession(s.id);
+              window.dispatchEvent(new Event('pion:sessions'));
+              toast('Analiza usunięta');
+              go({ name: 'history' });
+            }}
+          >
+            Usuń
+          </button>
+        </div>
+      </div>
+      {s.sample && (
+        <p className="note info" style={{ marginBottom: 16 }}>
+          To przykładowa analiza wygenerowana na manekinie, żeby pokazać raport. Twoje analizy pojawią się obok.
+        </p>
+      )}
+
+      <div className="stage">
+        <Player a={a} url={videoFor[s.id]} rep={picked} onTime={onTime} />
+        <div className="side">
+          <div className="score">
+            <span className={`big ${a.score === null ? '' : `c-${statusOf(a.score)}`}`} style={{ color: a.score === null ? 'var(--muted)' : `var(--${statusOf(a.score)})` }}>
+              {a.score ?? '–'}
+            </span>
+            <div>
+              <div className="verdict">{verdict(a.score)}</div>
+              <div className="small muted">średnia ocena powtórzeń, na 100</div>
+            </div>
+          </div>
+          <div className="stats">
+            <div className="stat">
+              <b>{a.reps.length}</b>
+              <span>powtórzeń{a.partials ? `, ${a.partials} niepełne` : ''}</span>
+            </div>
+            <div className="stat">
+              <b>{stats.tempo} s</b>
+              <span>tempo: dół, pauza, góra</span>
+            </div>
+            {pro ? (
+              <>
+                <div className="stat">
+                  <b>{stats.mcv ? `${stats.mcv} m/s` : '–'}</b>
+                  <span>śr. prędkość koncentryczna</span>
+                </div>
+                <div className="stat">
+                  <b>{a.velocityLoss !== null ? `${Math.round(a.velocityLoss * 100)}%` : '–'}</b>
+                  <span>{a.velocityLoss !== null ? `spadek prędkości, ${fatigue(a.velocityLoss)}` : 'spadek prędkości (od 3 powt.)'}</span>
+                </div>
+                <div className="stat">
+                  <b>{stats.rom !== null ? `${stats.rom} cm` : '–'}</b>
+                  <span>zakres ruchu ({ex.loadName})</span>
+                </div>
+                <div className="stat">
+                  <b>{stats.pw !== null ? `${stats.pw} W` : '–'}</b>
+                  <span>śr. moc, szacunek</span>
+                </div>
+              </>
+            ) : (
+              <button className="stat" style={{ gridColumn: '1 / -1', textAlign: 'left', border: 0, cursor: 'pointer' }} onClick={() => paywall('Prędkość, moc i zmęczenie są w planie Pro.')}>
+                <b>
+                  <Icon.lock /> m/s, W, cm
+                </b>
+                <span>Prędkość, moc, zakres i spadek prędkości w planie Pro</span>
+              </button>
+            )}
+          </div>
+          {a.reps.length > 0 && (
+            <div>
+              <h3 style={{ marginBottom: 10 }}>Powtórzenia</h3>
+              <div className="reps-wrap">
+                <div className="reps" role="group" aria-label="Ocena kolejnych powtórzeń">
+                  {a.reps.map((r, i) => (
+                    <button
+                      key={r.n}
+                      aria-pressed={i === sel}
+                      aria-label={`Powtórzenie ${r.n}: ${r.score} na 100`}
+                      onClick={() => pick(i)}
+                      style={{ height: `${Math.max(14, r.score)}%`, background: `var(--${statusOf(r.score)})` }}
+                    >
+                      <span>{r.n}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          {rep && (
+            <div className="panel">
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <h3>Powtórzenie {rep.n}</h3>
+                <span className={`score-pill ${scoreClass(rep.score)}`}>{rep.score}</span>
+              </div>
+              <div className="checks" style={{ marginTop: 6 }}>
+                {rep.rules.map((r) => (
+                  <div className="check" key={r.id}>
+                    <span className={`dot ${r.status}`} />
+                    <span>{r.name}</span>
+                    <span className="v">{r.shown}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {(a.warnings.length > 0 || a.unsupported.length > 0) && (
+        <div className="section" style={{ display: 'grid', gap: 8 }}>
+          {a.warnings.map((w) => (
+            <p key={w} className="note">
+              {w}
+            </p>
+          ))}
+          {a.unsupported.length > 0 && (
+            <p className="note info">
+              Z tego ujęcia nie oceniamy: {a.unsupported.join(', ').toLowerCase()}. Nagraj serię {a.view === 'side' ? 'z przodu' : 'z boku'}, żeby to sprawdzić.
+            </p>
+          )}
+        </div>
+      )}
+
+      {issues.length > 0 && (
+        <section className="section">
+          <h2>Co poprawić</h2>
+          <div className="findings">
+            {issues.map((f) => (
+              <div className="finding" key={f.id}>
+                <span className={`dot ${f.worst}`} />
+                <h3>{f.name}</h3>
+                <div className="meta">
+                  {f.bad + f.warn} z {f.good + f.warn + f.bad} powtórzeń, typowo {f.typical}
+                </div>
+                <p>{f.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {fine.length > 0 && (
+        <section className="section">
+          <h2>Co działa</h2>
+          <div className="findings">
+            {fine.map((f) => (
+              <div className="finding" key={f.id}>
+                <span className="dot good" />
+                <h3>{f.name}</h3>
+                <div className="meta">wszystkie powtórzenia, typowo {f.typical}</div>
+                <p>{f.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {a.reps.length > 0 && (
+        <section className="section">
+          <h2>{ex.signalName} w czasie</h2>
+          <p className="muted small" style={{ margin: '-8px 0 8px' }}>Pola to kolejne powtórzenia, kolor to ich ocena. Kliknij pole, żeby je wybrać.</p>
+          <Trace a={a} sel={sel} onPick={pick} />
+        </section>
+      )}
+
+      {a.reps.length > 0 && (
+        <section className="section two">
+          <div>
+            <h2 style={{ marginBottom: 16 }}>Prędkość w kolejnych powtórzeniach</h2>
+            {pro && stats.maxV > 0 ? (
+              <>
+                <div className="vrows">
+                  {a.reps.map((r) => (
+                    <div className="vrow" key={r.n}>
+                      <span className="num">{r.n}</span>
+                      <span className="track">
+                        <i
+                          className={r.mcv !== null && r.mcv < stats.maxV * 0.8 ? 'slow' : ''}
+                          style={{ width: `${((r.mcv ?? 0) / stats.maxV) * 100}%` }}
+                        />
+                      </span>
+                      <span className="num" style={{ textAlign: 'right' }}>
+                        {r.mcv !== null ? `${f2(r.mcv)} m/s` : '–'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="fine" style={{ marginTop: 12 }}>
+                  Średnia prędkość fazy koncentrycznej ({ex.loadName}). Pomarańczowe: ponad 20% wolniej niż najszybsze powtórzenie. Spadek o 20–30% zwykle oznacza, że do upadku mięśniowego zostało niewiele powtórzeń.
+                </p>
+              </>
+            ) : (
+              <button className="btn" onClick={() => paywall('Prędkość powtórzeń jest w planie Pro.')}>
+                <Icon.lock /> Odblokuj prędkość i moc
+              </button>
+            )}
+          </div>
+          <div>
+            <h2 style={{ marginBottom: 16 }}>Tor ruchu</h2>
+            {a.view === 'side' && a.cmPerPx ? (
+              pro ? (
+                <Path a={a} sel={sel} />
+              ) : (
+                <button className="btn" onClick={() => paywall('Tor ruchu w centymetrach jest w planie Pro.')}>
+                  <Icon.lock /> Odblokuj tor ruchu
+                </button>
+              )
+            ) : (
+              <p className="muted">Tor ruchu rysujemy z nagrań z boku.</p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {a.reps.length > 0 && (
+        <section className="section">
+          <h2 style={{ marginBottom: 16 }}>Tabela powtórzeń</h2>
+          <div className="tablewrap">
+            <table className="stack">
+              <thead>
+                <tr>
+                  <th>Nr</th>
+                  <th>Ocena</th>
+                  <th>Tempo, s</th>
+                  {pro && <th>Zakres</th>}
+                  {pro && <th>Prędkość</th>}
+                  {pro && <th>Moc</th>}
+                  <th className="l">Najważniejsza uwaga</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.reps.map((r) => {
+                  const w = [...r.rules].sort((x, y) => (x.status === 'bad' ? -2 : x.status === 'warn' ? -1 : 0) - (y.status === 'bad' ? -2 : y.status === 'warn' ? -1 : 0))[0];
+                  return (
+                    <tr key={r.n}>
+                      <td data-l="Nr">{r.n}</td>
+                      <td data-l="Ocena">
+                        <span className={`score-pill ${scoreClass(r.score)}`} style={{ fontSize: 20 }}>
+                          {r.score}
+                        </span>
+                      </td>
+                      <td data-l="Tempo, s" className="num">{tempo(r)}</td>
+                      {pro && <td data-l="Zakres">{r.romCm !== null ? `${Math.round(r.romCm)} cm` : '–'}</td>}
+                      {pro && <td data-l="Prędkość">{r.mcv !== null ? `${f2(r.mcv)} m/s` : '–'}</td>}
+                      {pro && <td data-l="Moc">{r.powerW !== null ? `${Math.round(r.powerW)} W` : '–'}</td>}
+                      <td className="l" data-l="Uwaga">{w && w.status !== 'good' ? `${w.name}: ${w.shown}` : 'bez uwag'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {s.thumbs.length > 0 && (
+        <section className="section">
+          <h2 style={{ marginBottom: 16 }}>Najniższy punkt każdego powtórzenia</h2>
+          <div className="stills">
+            {s.thumbs.map((src, i) => (
+              <figure key={i}>
+                <img src={src} alt={`Powtórzenie ${i + 1}`} />
+                <figcaption>
+                  Powtórzenie {i + 1}, {a.reps[i]?.score ?? '–'}/100
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <p className="fine section">
+        Pion ocenia geometrię ruchu z obrazu 2D. Wartości w centymetrach, m/s i watach są szacunkami z wzrostu i ujęcia kamery. To narzędzie treningowe, nie diagnoza: przy bólu przerwij ćwiczenie i skonsultuj się z fizjoterapeutą.
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+ios/App/Pods
+android/.gradle
+android/app/build
+*.log
+ios/App/App/public
+android/app/src/main/assets/public
+ios/App/App/capacitor.config.json
+android/app/src/main/assets/capacitor.config.json

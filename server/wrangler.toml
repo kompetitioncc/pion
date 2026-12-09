@@ -1,0 +1,11 @@
+# Cloudflare Worker for web subscriptions (Stripe). Deploy: npx wrangler deploy -c server/wrangler.toml
+# Secrets (never in this file): npx wrangler secret put STRIPE_SECRET_KEY / LICENSE_SECRET / RESEND_API_KEY
+name = "pion-api"
+main = "worker.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+STRIPE_PRICE_ID = "price_REPLACE_ME"
+APP_ORIGINS = "https://app.pion.example,http://localhost:5173"
+MAIL_FROM = "Pion <no-reply@pion.example>"
+TRIAL_DAYS = "7"

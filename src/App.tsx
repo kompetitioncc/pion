@@ -1,0 +1,150 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createBilling, FREE, type Plan } from './billing/billing';
+import { EXERCISES } from './engine/exercises';
+import type { ExerciseId, Profile } from './engine/types';
+import { ensureSample } from './demo';
+import { FREE_PER_WEEK, usesThisWeek } from './store/prefs';
+import { Icon, Mark } from './ui/icons';
+import { Account, Paywall } from './ui/screens/Account';
+import { History } from './ui/screens/History';
+import { Home } from './ui/screens/Home';
+import { Live } from './ui/screens/Live';
+import { Process } from './ui/screens/Process';
+import { Report } from './ui/screens/Report';
+import { Setup } from './ui/screens/Setup';
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'setup'; ex: ExerciseId }
+  | { name: 'process' }
+  | { name: 'live'; ex: ExerciseId; profile: Profile }
+  | { name: 'report'; id: string }
+  | { name: 'history' }
+  | { name: 'account' };
+
+export interface Pending {
+  url: string;
+  ex: ExerciseId;
+  profile: Profile;
+  name: string;
+}
+
+interface AppCtx {
+  route: Route;
+  go: (r: Route) => void;
+  plan: Plan;
+  setPlan: (p: Plan) => void;
+  billing: ReturnType<typeof createBilling>;
+  paywall: (reason?: string) => void;
+  toast: (m: string) => void;
+  pending: Pending | null;
+  setPending: (p: Pending | null) => void;
+  /** Video kept in memory for the report right after analysis (never stored). */
+  videoFor: Record<string, string>;
+  /** Returns a reason when the free plan blocks this analysis. */
+  blocked: (ex: ExerciseId) => string | null;
+}
+
+const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
+export const useApp = () => useContext(Ctx);
+
+// top-level tabs are reflected in the URL hash as plain names
+const TAB_HASH: Record<string, Route['name']> = { start: 'home', historia: 'history', konto: 'account' };
+const HASH_OF: Partial<Record<Route['name'], string>> = { home: 'start', history: 'historia', account: 'konto' };
+
+function initialRoute(): Route {
+  const h = location.hash.replace('#', '');
+  const n = TAB_HASH[h];
+  return n ? ({ name: n } as Route) : { name: 'home' };
+}
+
+export function App() {
+  const billing = useMemo(createBilling, []);
+  const [route, setRoute] = useState<Route>(initialRoute);
+  const [plan, setPlan] = useState<Plan>(FREE);
+  const [why, setWhy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [videoFor] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    billing.status().then(setPlan).catch(() => setPlan(FREE));
+    ensureSample().catch(() => {});
+  }, [billing]);
+
+  useEffect(() => {
+    const on = () => {
+      const n = TAB_HASH[location.hash.replace('#', '')];
+      if (n) setRoute({ name: n } as Route);
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+
+  const go = useCallback((r: Route) => {
+    setRoute(r);
+    const h = HASH_OF[r.name];
+    if (h && location.hash !== '#' + h) history.replaceState(null, '', '#' + h);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const toast = useCallback((m: string) => {
+    setMsg(m);
+    window.setTimeout(() => setMsg((x) => (x === m ? null : x)), 3200);
+  }, []);
+
+  const blocked = useCallback(
+    (ex: ExerciseId) => {
+      if (plan.active) return null;
+      if (!EXERCISES[ex].free) return `${EXERCISES[ex].name} jest w planie Pro.`;
+      if (usesThisWeek() >= FREE_PER_WEEK) return `Plan darmowy obejmuje ${FREE_PER_WEEK} analizy w tygodniu.`;
+      return null;
+    },
+    [plan.active],
+  );
+
+  const ctx: AppCtx = {
+    route, go, plan, setPlan, billing, toast, pending, setPending, videoFor, blocked,
+    paywall: (reason) => setWhy(reason ?? ''),
+  };
+
+  const tab = route.name === 'history' ? 'history' : route.name === 'account' ? 'account' : 'home';
+  const tabs: [Route['name'], string, () => JSX.Element][] = [
+    ['home', 'Trening', Icon.train],
+    ['history', 'Historia', Icon.history],
+    ['account', 'Konto', Icon.account],
+  ];
+
+  return (
+    <Ctx.Provider value={ctx}>
+      <div className="shell">
+        <nav className="tabs" aria-label="Główne">
+          <div className="brand" aria-hidden="true">
+            <Mark size={36} />
+          </div>
+          {tabs.map(([n, label, I]) => (
+            <button key={n} className="tab" aria-current={tab === n ? 'page' : undefined} onClick={() => go({ name: n } as Route)}>
+              <I />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <main className="main">
+          {route.name === 'home' && <Home />}
+          {route.name === 'setup' && <Setup ex={route.ex} />}
+          {route.name === 'process' && <Process />}
+          {route.name === 'live' && <Live ex={route.ex} profile={route.profile} />}
+          {route.name === 'report' && <Report id={route.id} />}
+          {route.name === 'history' && <History />}
+          {route.name === 'account' && <Account />}
+        </main>
+      </div>
+      {why !== null && <Paywall reason={why} onClose={() => setWhy(null)} />}
+      {msg && (
+        <div className="toast" role="status">
+          {msg}
+        </div>
+      )}
+    </Ctx.Provider>
+  );
+}

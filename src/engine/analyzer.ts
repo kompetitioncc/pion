@@ -1,0 +1,462 @@
+// Streaming analyzer: feed it one pose per frame (live camera or offline video),
+// it smooths landmarks, tracks the movement, closes reps, grades rules and
+// finally returns a complete Analysis with velocity and power estimates.
+import { EXERCISES, type ExerciseDef, type RuleDef } from './exercises';
+import { PoseFilter } from './filter';
+import { clamp, dist, j, jm, js, median, mid } from './geometry';
+import type {
+  Analysis, Ctx, ExerciseId, Finding, FrameRec, Pose, Profile, Pt, Rep, RuleResult, Seg, Side, Status, View,
+} from './types';
+
+const ENTER = 0.3;
+const EXIT = 0.25;
+const NEAR = 0.02;
+/** Progress per second below which the body counts as still. */
+const STILL = 0.12;
+const STATUS_VALUE: Record<Status, number> = { good: 1, warn: 0.6, bad: 0.15 };
+const RANK: Record<Status, number> = { good: 0, warn: 1, bad: 2 };
+export const worse = (a: Status | undefined, b: Status): Status => (!a || RANK[b] > RANK[a] ? b : a);
+
+/** Worst status per body segment, from graded rules. */
+export function segsFor(ex: ExerciseDef, rules: RuleResult[]): Partial<Record<Seg, Status>> {
+  const segs: Partial<Record<Seg, Status>> = {};
+  for (const r of rules) {
+    const def = ex.rules.find((d) => d.id === r.id);
+    if (!def || def.info) continue;
+    for (const s of def.segs) segs[s] = worse(segs[s], r.status);
+  }
+  return segs;
+}
+
+/** Share of shoulder width to torso length tells front from side. */
+export function viewOf(pose: Pose): number {
+  const sw = Math.abs(j(pose, 'shoulder', 0).x - j(pose, 'shoulder', 1).x);
+  const hw = Math.abs(j(pose, 'hip', 0).x - j(pose, 'hip', 1).x);
+  const torso = dist(jm(pose, 'shoulder'), jm(pose, 'hip')) || 1;
+  return Math.max(sw, hw * 1.25) / torso;
+}
+
+export function estimateCtx(poses: Pose[], ex: ExerciseDef): Omit<Ctx, 'legLen'> {
+  const ps = poses.filter(Boolean);
+  if (!ps.length) return { view: ex.views[0], side: 0, facing: 1 };
+  const r = median(ps.map(viewOf));
+  const view: View = r < 0.32 ? 'side' : r > 0.55 ? 'front' : 'oblique';
+  const visL = median(ps.map((p) => [11, 13, 23, 25, 27].reduce((a, i) => a + p[i].v - p[i].z * 0.5, 0)));
+  const visR = median(ps.map((p) => [12, 14, 24, 26, 28].reduce((a, i) => a + p[i].v - p[i].z * 0.5, 0)));
+  const side: Side = visL >= visR ? 0 : 1;
+  let f: number;
+  if (ex.id === 'pushup') {
+    f = median(ps.map((p) => j(p, 'shoulder', side).x - j(p, 'ankle', side).x));
+  } else {
+    f = median(ps.map((p) => p[0].x - mid(p[7], p[8]).x));
+    if (Math.abs(f) < 2) f = median(ps.map((p) => j(p, 'foot', side).x - j(p, 'heel', side).x));
+  }
+  return { view, side, facing: f >= 0 ? 1 : -1 };
+}
+
+export interface LiveState {
+  pose: Pose | null;
+  p: number | null;
+  phase: 'rest' | 'down' | 'up';
+  count: number;
+  segs: Partial<Record<Seg, Status>>;
+  ghost: Pt[][] | null;
+  labels: { at: Pt; text: string }[];
+  lastRep: Rep | null;
+  ctx: Ctx;
+}
+
+interface Opts {
+  view?: View;
+  side?: Side;
+  facing?: 1 | -1;
+  profile: Profile;
+  smooth?: boolean;
+}
+
+export class Analyzer {
+  readonly ex: ExerciseDef;
+  private filter = new PoseFilter();
+  private frames: FrameRec[] = [];
+  private reps: Rep[] = [];
+  private partials = 0;
+  private ctx: Ctx;
+  private locked: boolean;
+  private early: Pose[] = [];
+  private state: 'idle' | 'in' | 'closing' = 'idle';
+  private lowP = Infinity;
+  private lowSince = 0;
+  private repStart = 0;
+  private maxP = 0;
+  private closeLow = Infinity;
+  private repStatuses: Partial<Record<Seg, Status>> = {};
+  private width = 0;
+  private height = 0;
+
+  constructor(id: ExerciseId, private opts: Opts) {
+    this.ex = EXERCISES[id];
+    this.locked = !!opts.view;
+    this.ctx = {
+      view: opts.view ?? this.ex.views[0],
+      side: opts.side ?? 0,
+      facing: opts.facing ?? 1,
+      legLen: 0,
+    };
+  }
+
+  get context() {
+    return this.ctx;
+  }
+
+  push(t: number, raw: Pose | null, width = 0, height = 0): LiveState {
+    this.width = width || this.width;
+    this.height = height || this.height;
+    const pose = raw ? (this.opts.smooth === false ? raw : this.filter.run(raw, t)) : null;
+    if (pose && !this.locked) {
+      this.early.push(pose);
+      Object.assign(this.ctx, estimateCtx(this.early, this.ex));
+      if (this.early.length >= 15) this.locked = true;
+    }
+    let s: number | null = null;
+    let p: number | null = null;
+    if (pose) {
+      const leg = this.ctx.view === 'side'
+        ? dist(js(pose, 'hip', this.ctx), js(pose, 'ankle', this.ctx))
+        : dist(jm(pose, 'hip'), jm(pose, 'ankle'));
+      if (!this.ctx.legLen || leg < this.ctx.legLen * 1.3) this.ctx.legLen = Math.max(this.ctx.legLen, leg);
+      s = this.ex.signal(pose, this.ctx);
+      if (s !== null && Number.isFinite(s)) p = clamp((s - this.ex.start) / (this.ex.turn - this.ex.start), -0.3, 1.4);
+      else s = null;
+    }
+    this.frames.push({ t, pose, s, p });
+    const i = this.frames.length - 1;
+    let closed: Rep | null = null;
+    if (p !== null) closed = this.step(i, p);
+    return this.live(i, closed);
+  }
+
+  private step(i: number, p: number): Rep | null {
+    if (this.state === 'idle') {
+      if (p < this.lowP) {
+        this.lowP = p;
+        this.lowSince = i;
+      }
+      if (p > ENTER) {
+        this.state = 'in';
+        this.repStart = this.scanBack(i, this.lowP);
+        this.maxP = p;
+        this.repStatuses = {};
+      }
+      return null;
+    }
+    if (this.state === 'in') {
+      this.maxP = Math.max(this.maxP, p);
+      if (p < EXIT) {
+        this.state = 'closing';
+        this.closeLow = p;
+      }
+      return null;
+    }
+    // closing: wait for the bottom of the return, then a rise or a rest
+    this.closeLow = Math.min(this.closeLow, p);
+    if (p > this.closeLow + 0.08 || p > ENTER) {
+      return this.close(i);
+    }
+    return null;
+  }
+
+  /** |dp/dt| around frame i, from neighbours two frames away. */
+  private speed(i: number): number {
+    const F = this.frames;
+    const a = F[Math.max(0, i - 2)], b = F[Math.min(F.length - 1, i + 2)];
+    if (a.p === null || b.p === null || b.t === a.t) return Infinity;
+    return Math.abs(b.p - a.p) / (b.t - a.t);
+  }
+
+  private scanBack(from: number, low: number): number {
+    let k = from;
+    for (let i = from; i >= this.lowSince; i--) {
+      const p = this.frames[i].p;
+      if (p !== null && (p <= low + NEAR || (p < ENTER - 0.1 && this.speed(i) < STILL))) {
+        k = i;
+        break;
+      }
+    }
+    return k;
+  }
+
+  private close(upto: number): Rep | null {
+    const F = this.frames;
+    const start = this.repStart;
+    let top = start;
+    for (let i = start; i <= upto; i++) if ((F[i].p ?? -9) > (F[top].p ?? -9)) top = i;
+    // the rep ends at the first frame that reaches the bottom of the return
+    let end = upto;
+    for (let i = top; i <= upto; i++) {
+      const p = F[i].p;
+      if (p !== null && (p <= this.closeLow + NEAR || (p < EXIT && this.speed(i) < STILL))) {
+        end = i;
+        break;
+      }
+    }
+    this.state = 'idle';
+    this.lowP = this.closeLow;
+    this.lowSince = end;
+    const maxP = this.maxP;
+    if (maxP < this.ex.qualify) {
+      this.partials++;
+      return null;
+    }
+    const rep = this.evaluate(start, end, maxP);
+    this.reps.push(rep);
+    return rep;
+  }
+
+  private evaluate(start: number, end: number, maxP: number): Rep {
+    const F = this.frames;
+    let turn = start;
+    for (let i = start; i <= end; i++) if ((F[i].p ?? -9) > (F[turn].p ?? -9)) turn = i;
+    // the pause at the turn: frames around the peak where the body is still
+    let a = turn, b = turn;
+    const still = (i: number) => (F[i].p ?? -9) >= maxP - 0.08 && this.speed(i) < STILL;
+    while (a > start && still(a - 1)) a--;
+    while (b < end && still(b + 1)) b++;
+    const tS = F[start].t, tE = F[end].t;
+    const pause = F[b].t - F[a].t;
+    const first = F[a].t - tS, second = tE - F[b].t;
+    const eccDur = this.ex.firstHalf === 'ecc' ? first : second;
+    const conDur = this.ex.firstHalf === 'ecc' ? second : first;
+    const rules = this.grade(start, end, a, b, eccDur, conDur, false);
+    const scored = rules.filter((r) => !this.rule(r.id)?.info);
+    const wsum = scored.reduce((s, r) => s + (this.rule(r.id)?.weight ?? 0), 0);
+    const score = wsum
+      ? Math.round((100 * scored.reduce((s, r) => s + (this.rule(r.id)?.weight ?? 0) * STATUS_VALUE[r.status], 0)) / wsum)
+      : 0;
+    return {
+      n: this.reps.length + 1,
+      start, turn, end,
+      tStart: tS, tTurn: F[turn].t, tEnd: tE,
+      ecc: eccDur, pause, con: conDur,
+      reach: maxP,
+      partial: false,
+      score,
+      rules,
+      romCm: null, mcv: null, peakV: null, powerW: null,
+    };
+  }
+
+  private rule(id: string): RuleDef | undefined {
+    return this.ex.rules.find((r) => r.id === id);
+  }
+
+  private applicable(): RuleDef[] {
+    return this.ex.rules.filter((r) => r.views.includes(this.ctx.view));
+  }
+
+  private windowIdx(r: RuleDef, start: number, end: number, a: number, b: number): number[] {
+    const out: number[] = [];
+    for (let i = start; i <= end; i++) {
+      const f = this.frames[i];
+      if (!f.pose || f.p === null) continue;
+      const ok =
+        r.window === 'all' ||
+        (r.window === 'first' && i <= a) ||
+        (r.window === 'second' && i >= b) ||
+        (r.window === 'turn' && i >= a && i <= b) ||
+        (r.window === 'edges' && f.p < 0.25);
+      if (ok) out.push(i);
+    }
+    return out;
+  }
+
+  private grade(start: number, end: number, a: number, b: number, ecc: number, con: number, liveOnly: boolean): RuleResult[] {
+    const ref = this.frames[start].pose ?? this.frames.find((f) => f.pose)?.pose;
+    if (!ref) return [];
+    const out: RuleResult[] = [];
+    for (const r of this.applicable()) {
+      if (liveOnly && !r.live) continue;
+      let v: number | null = null;
+      if (r.fromRep) {
+        v = r.fromRep({ ecc, con });
+      } else if (r.measure) {
+        const vals = this.windowIdx(r, start, end, a, b)
+          .map((i) => r.measure!(this.frames[i].pose!, this.ctx, ref))
+          .filter((x): x is number => x !== null && Number.isFinite(x));
+        if (!vals.length) continue;
+        if (r.agg === 'max') v = Math.max(...vals);
+        else if (r.agg === 'min') v = Math.min(...vals);
+        else v = vals.reduce((m, x) => (Math.abs(x) > Math.abs(m) ? x : m), 0);
+      }
+      if (v === null) continue;
+      const status = r.grade(v);
+      out.push({ id: r.id, name: r.name, status, value: v, shown: r.shown(v), note: r.note(status, v) });
+    }
+    return out;
+  }
+
+  private live(i: number, closed: Rep | null): LiveState {
+    const f = this.frames[i];
+    const pose = f.pose;
+    let segs: Partial<Record<Seg, Status>> = {};
+    if (closed) {
+      this.repStatuses = this.segStatuses(closed.rules);
+    }
+    if (this.state !== 'idle') {
+      const lv = this.grade(this.repStart, i, i, i, 0, 0, true);
+      segs = { ...this.segStatuses(lv) };
+    } else {
+      segs = this.repStatuses;
+    }
+    const prev = this.frames[i - 1]?.p ?? f.p;
+    const dir = f.p !== null && prev !== null ? f.p - prev : 0;
+    const phase: LiveState['phase'] =
+      this.state === 'idle'
+        ? 'rest'
+        : (dir > 0) === (this.ex.firstHalf === 'ecc') ? 'down' : 'up';
+    let ghost: Pt[][] | null = null;
+    if (pose && this.ex.ghost?.views.includes(this.ctx.view) && f.p !== null) {
+      ghost = this.ex.ghost.build(pose, this.ctx, clamp(f.p, 0, 1));
+    }
+    return {
+      pose,
+      p: f.p,
+      phase,
+      count: this.reps.length,
+      segs,
+      ghost,
+      labels: pose ? this.ex.labels(pose, this.ctx) : [],
+      lastRep: closed ?? this.reps[this.reps.length - 1] ?? null,
+      ctx: { ...this.ctx },
+    };
+  }
+
+  private segStatuses(rules: RuleResult[]) {
+    return segsFor(this.ex, rules);
+  }
+
+  /** Close any rep in progress and compute the session summary. */
+  finish(): Analysis {
+    if (this.state !== 'idle' && this.maxP >= this.ex.qualify) {
+      // the stream ended at the bottom of the return: treat the last frame as the end
+      this.closeLow = Math.min(this.closeLow, ...this.frames.slice(-5).map((f) => f.p ?? Infinity));
+      this.close(this.frames.length - 1);
+    }
+    return summarize(this.ex, this.ctx, this.frames, this.reps, this.partials, this.opts.profile, this.width, this.height);
+  }
+}
+
+function summarize(
+  ex: ExerciseDef, ctx: Ctx, frames: FrameRec[], reps: Rep[], partials: number, profile: Profile, width: number, height: number,
+): Analysis {
+  const ts = frames.map((f) => f.t);
+  const duration = ts.length ? ts[ts.length - 1] - ts[0] : 0;
+  const fps = ts.length > 1 ? (ts.length - 1) / (duration || 1) : 0;
+  const cmPerPx = ctx.legLen > 0 && profile.heightCm > 0 ? (0.47 * profile.heightCm) / ctx.legLen : null;
+
+  if (cmPerPx) {
+    const mass = (ex.usesLoad ? profile.loadKg : 0) + ex.bodyShare * profile.massKg;
+    for (const r of reps) {
+      // concentric window in frames
+      let a: number, b: number;
+      if (ex.firstHalf === 'ecc') {
+        a = indexAt(frames, r.tEnd - r.con);
+        b = r.end;
+      } else {
+        a = r.start;
+        b = indexAt(frames, r.tStart + r.con);
+      }
+      const ys: { t: number; y: number }[] = [];
+      for (let i = a; i <= b; i++) {
+        const pose = frames[i].pose;
+        if (pose) ys.push({ t: frames[i].t, y: (ex.load(pose, ctx).y * cmPerPx) / 100 });
+      }
+      if (ys.length < 3) continue;
+      const yv = ys.map((q) => q.y);
+      const rom = Math.max(...yv) - Math.min(...yv);
+      const dur = ys[ys.length - 1].t - ys[0].t;
+      if (dur <= 0) continue;
+      r.romCm = rom * 100;
+      r.mcv = rom / dur;
+      let peak = 0;
+      for (let i = 2; i < ys.length - 2; i++) {
+        const v = Math.abs((ys[i + 2].y - ys[i - 2].y) / (ys[i + 2].t - ys[i - 2].t || 1));
+        peak = Math.max(peak, v);
+      }
+      r.peakV = peak || r.mcv;
+      r.powerW = mass > 0 ? mass * 9.81 * r.mcv : null;
+    }
+  }
+
+  let velocityLoss: number | null = null;
+  const v = reps.map((r) => r.mcv).filter((x): x is number => x !== null);
+  if (v.length >= 3) {
+    const best = Math.max(v[0], v[1]);
+    velocityLoss = best > 0 ? Math.max(0, (best - v[v.length - 1]) / best) : null;
+  }
+
+  const findings: Finding[] = [];
+  for (const def of ex.rules) {
+    const rs = reps.map((r) => r.rules.find((x) => x.id === def.id)).filter((x): x is RuleResult => !!x);
+    if (!rs.length) continue;
+    const c = { good: 0, warn: 0, bad: 0 } as Record<Status, number>;
+    rs.forEach((x) => c[x.status]++);
+    const worst: Status = c.bad ? 'bad' : c.warn ? 'warn' : 'good';
+    const sample = rs.filter((x) => x.status === worst)[0];
+    const typ = median(rs.map((x) => x.value));
+    findings.push({
+      id: def.id, name: def.name, good: c.good, warn: c.warn, bad: c.bad, worst,
+      note: sample.note, typical: def.shown(typ),
+    });
+  }
+  findings.sort((x, y) => (y.bad * 2 + y.warn) - (x.bad * 2 + x.warn));
+
+  const warnings: string[] = [];
+  const missing = frames.filter((f) => !f.pose).length / (frames.length || 1);
+  if (missing > 0.2) warnings.push(`Na ${Math.round(missing * 100)}% klatek nie widać całej sylwetki. Odsuń telefon lub popraw oświetlenie.`);
+  if (!ex.views.includes(ctx.view)) {
+    warnings.push(
+      ctx.view === 'oblique'
+        ? 'Kamera stoi pod kątem do ćwiczącego. Kąty w stawach są wtedy zniekształcone: ustaw telefon dokładnie z boku lub z przodu.'
+        : `To ćwiczenie oceniamy najlepiej z ujęcia ${ex.views[0] === 'side' ? 'bocznego' : 'przedniego'}.`,
+    );
+  } else if (ctx.view === 'oblique') {
+    warnings.push('Ujęcie pod kątem: wartości kątów są przybliżone.');
+  }
+  if (fps > 0 && fps < 18) warnings.push(`Niska liczba klatek (${Math.round(fps)}/s): tempo i prędkość są mniej dokładne.`);
+  if (!reps.length) warnings.push('Nie wykryto pełnych powtórzeń. Sprawdź, czy wybrane ćwiczenie zgadza się z nagraniem i czy widać całe ciało.');
+  if (partials) warnings.push(`Pominięto ${partials} ${partials === 1 ? 'niepełne powtórzenie' : 'niepełne powtórzenia'} (za mały zakres ruchu).`);
+
+  const evaluated = new Set(findings.map((f) => f.name));
+  const unsupported = [...new Set(ex.rules.filter((r) => !r.views.includes(ctx.view) && !r.info).map((r) => r.name))].filter(
+    (n) => !evaluated.has(n),
+  );
+
+  const scores = reps.map((r) => r.score);
+  return {
+    version: 1,
+    exercise: ex.id,
+    view: ctx.view,
+    side: ctx.side,
+    facing: ctx.facing,
+    fps,
+    duration,
+    width,
+    height,
+    frames,
+    reps,
+    partials,
+    score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+    findings,
+    cmPerPx,
+    velocityLoss,
+    profile,
+    warnings,
+    unsupported,
+  };
+}
+
+function indexAt(frames: FrameRec[], t: number): number {
+  let best = 0;
+  for (let i = 0; i < frames.length; i++) if (Math.abs(frames[i].t - t) < Math.abs(frames[best].t - t)) best = i;
+  return best;
+}
