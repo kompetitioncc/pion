@@ -7,6 +7,8 @@ import { tt, ttf } from '../i18n';
 export type ModelKind = 'lite' | 'full';
 export interface Detector {
   detect(src: HTMLVideoElement | HTMLCanvasElement, tMs: number, w: number, h: number): Pose | null;
+  /** Everyone found in the frame (up to the detector's numPoses). */
+  detectAll(src: HTMLVideoElement | HTMLCanvasElement, tMs: number, w: number, h: number): Pose[];
   close(): void;
   delegate: 'GPU' | 'CPU';
 }
@@ -56,16 +58,17 @@ function hasWebGL(): boolean {
   }
 }
 
-export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: number) => void): Promise<Detector> {
-  return load(kind, 'VIDEO', onBytes) as Promise<Detector>;
+/** numPoses > 1 for the live camera, where other people can be in the picture: the caller picks the athlete. */
+export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: number) => void, numPoses = 1): Promise<Detector> {
+  return load(kind, 'VIDEO', onBytes, numPoses) as Promise<Detector>;
 }
 
 export function loadImageDetector(onBytes?: (got: number, total: number) => void): Promise<ImageDetector> {
   return load('full', 'IMAGE', onBytes) as Promise<ImageDetector>;
 }
 
-function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, total: number) => void): Promise<Detector | ImageDetector> {
-  const key = `${kind}|${mode}`;
+function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, total: number) => void, numPoses = 1): Promise<Detector | ImageDetector> {
+  const key = `${kind}|${mode}|${numPoses}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const job = (async (): Promise<Detector | ImageDetector> => {
@@ -89,7 +92,7 @@ function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, 
       vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: model, delegate },
         runningMode: mode,
-        numPoses: 1,
+        numPoses,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -110,17 +113,17 @@ function load(kind: ModelKind, mode: 'VIDEO' | 'IMAGE', onBytes?: (got: number, 
         },
       } satisfies ImageDetector;
     let last = -1;
+    const all = (src: HTMLVideoElement | HTMLCanvasElement, tMs: number, w: number, h: number): Pose[] => {
+      // VIDEO mode needs strictly increasing timestamps
+      const t = Math.max(Math.round(tMs), last + 1);
+      last = t;
+      const r = lm.detectForVideo(src, t);
+      return (r.landmarks ?? []).map((p) => p.map((q) => ({ x: q.x * w, y: q.y * h, v: q.visibility ?? 1, z: q.z })));
+    };
     return {
       delegate,
-      detect(src, tMs, w, h) {
-        // VIDEO mode needs strictly increasing timestamps
-        const t = Math.max(Math.round(tMs), last + 1);
-        last = t;
-        const r = lm.detectForVideo(src, t);
-        const p = r.landmarks?.[0];
-        if (!p) return null;
-        return p.map((q) => ({ x: q.x * w, y: q.y * h, v: q.visibility ?? 1, z: q.z }));
-      },
+      detect: (src, tMs, w, h) => all(src, tMs, w, h)[0] ?? null,
+      detectAll: all,
       close() {
         lm.close();
         cache.delete(key);

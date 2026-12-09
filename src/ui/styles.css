@@ -394,3 +394,12 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 @keyframes dot{50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.dots i{animation:none}}
 @media(min-width:900px){.coach .ask{bottom:0}.coach .chat,.coach .ask{max-width:760px}}
+
+/* live camera: start of counting */
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg)}
+.screen .hud{flex-wrap:wrap}
+.hud .badge.on{background:#0b7a41}
+.hud .hold{flex:1 0 100%;height:6px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden}
+.hud .hold i{display:block;height:100%;background:#fff;transition:width .1s linear}
+.screen .big-count{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:var(--display);font-size:min(28vw,180px);line-height:1;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6)}
+.cam-pick{display:grid;gap:6px}

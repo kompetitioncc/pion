@@ -9,6 +9,7 @@ import { getPlan } from '../../store/training';
 import * as W from '../../store/workout';
 import { Icon } from '../icons';
 import { LiveCam } from './Live';
+import { beep } from '../sound';
 import { nextDay } from './Plan';
 import { tt, ttf, DS, LOCALE } from '../../i18n';
 
@@ -43,27 +44,6 @@ function useWakeLock(on: boolean) {
       lock?.release().catch(() => {});
     };
   }, [on]);
-}
-
-function beep() {
-  try {
-    navigator.vibrate?.([200, 100, 200]);
-    const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new C();
-    [0, 0.25].forEach((t) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.2, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.2);
-    });
-    setTimeout(() => ctx.close(), 800);
-  } catch {
-    /* no audio */
-  }
 }
 
 function Stepper({ id, label, value, step, min, max, onChange, unit }: { id: string; label: string; value: number; step: number; min: number; max: number; onChange: (v: number) => void; unit?: string }) {
