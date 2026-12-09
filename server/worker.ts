@@ -24,9 +24,10 @@ import { gate, noindex, testerOf, type BetaEnv } from './beta';
 import { authRoute, userOf, type AuthEnv } from './auth';
 import { dataRoute, type DataEnv, type Who } from './data';
 import { syncRoute, type SyncEnv } from './sync';
+import { coachRoute, type CoachEnv } from './coach';
 import { HttpError } from './http';
 
-export interface Env extends BetaEnv, DataEnv, AuthEnv, SyncEnv {
+export interface Env extends BetaEnv, DataEnv, AuthEnv, SyncEnv, CoachEnv {
   STRIPE_SECRET_KEY: string;
   STRIPE_PRICE_ID: string;
   LICENSE_SECRET: string;
@@ -336,6 +337,10 @@ async function route(req: Request, env: Env, who: Who, ctx?: Ctx): Promise<unkno
     if (out !== undefined) return out;
   }
   if (p.startsWith('/api/sync')) return syncRoute(req, env, p, who.userId);
+  if (p.startsWith('/api/coach')) {
+    const out = await coachRoute(req, env, p, who, ctx);
+    if (out !== undefined) return out;
+  }
   if (p === '/api/feedback' || p.startsWith('/api/contrib') || p.startsWith('/api/admin')) {
     const out = await dataRoute(req, env, p, who, ctx);
     if (out !== undefined) return out;
@@ -449,7 +454,10 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
       const out = await route(req, env, { tester: testerOf(req), userId: uid }, ctx);
-      if (out instanceof Response) return out;
+      if (out instanceof Response) {
+        for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+        return out;
+      }
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;

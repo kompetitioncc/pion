@@ -741,6 +741,19 @@ export function Report({ id }: { id: string }) {
         </section>
       )}
 
+      {!s.sample && (
+        <section className="section">
+          <button className="panel today-card item-like" onClick={() => go({ name: 'coach', about: s.id })}>
+            <div>
+              <h2 className="as-h3">{tt('Zapytaj trenera o tę analizę')}</h2>
+              <p className="small muted" style={{ marginTop: 4 }}>
+                {tt('Co oznacza wynik, skąd uwagi i co zmienić na następnym treningu.')}</p>
+            </div>
+            <Icon.coach />
+          </button>
+        </section>
+      )}
+
       {s.thumbs.length > 0 && (
         <section className="section">
           <h2 style={{ marginBottom: 16 }}>{ttf('{0} każdego powtórzenia', ex.firstHalf === 'con' ? tt('Górny punkt') : tt('Najniższy punkt'))}</h2>

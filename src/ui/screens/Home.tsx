@@ -76,6 +76,15 @@ export function Home() {
         <Icon.train />
       </button>
 
+      <button className="panel today-card item-like" onClick={() => go({ name: 'coach' })}>
+        <div>
+          <h2 className="as-h3">{tt('Trener AI')}</h2>
+          <p className="small muted" style={{ marginTop: 4 }}>
+            {tt('Zapytaj o technikę, ciężar albo plan. Odpowiada na podstawie Twoich analiz i treningów.')}</p>
+        </div>
+        <Icon.coach />
+      </button>
+
       <button className="panel today-card item-like" onClick={() => go({ name: 'posture' })}>
         <div>
           <h2 className="as-h3">{tt('Postawa ze zdjęć')}</h2>

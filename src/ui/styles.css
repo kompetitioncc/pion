@@ -379,3 +379,18 @@ select.select{height:48px;border-radius:10px;border:1px solid var(--line);backgr
 .btn.sso.facebook{background:#1877F2;color:#fff;border-color:#1877F2}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+
+/* coach chat */
+.coach .chat{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.coach .bubble{max-width:min(620px,92%);padding:12px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere}
+.coach .bubble.user{align-self:flex-end;background:var(--plate);color:var(--on-plate);border-bottom-right-radius:4px}
+.coach .bubble.assistant{align-self:flex-start;background:var(--panel, color-mix(in srgb,var(--ink) 5%,var(--bg)));border:1px solid var(--line);border-bottom-left-radius:4px}
+.coach .starters .chip{text-align:left;font-weight:500;color:var(--ink)}
+.coach .ask{position:sticky;bottom:calc(var(--tab) + env(safe-area-inset-bottom,0px));background:var(--bg);padding:8px 0 10px;display:grid;gap:8px}
+.coach .ask textarea{min-height:56px}
+.dots{display:inline-flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.4;animation:dot 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}}
+@media(min-width:900px){.coach .ask{bottom:0}.coach .chat,.coach .ask{max-width:760px}}

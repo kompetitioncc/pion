@@ -175,6 +175,14 @@ export function privacy(o: Operator | null = operator()): LegalDoc {
         ],
       },
       {
+        h: tt('Trener AI (jeśli z niego korzystasz)'),
+        p: [
+          tt('Gdy zadajesz pytanie trenerowi AI, serwer Pion przekazuje je wraz z dotychczasową rozmową i krótkim podsumowaniem danych z aplikacji firmie Anthropic, PBC (USA), która generuje odpowiedź modelem Claude. Podsumowanie obejmuje: wzrost i masę ciała, cel, poziom i najbliższe dni planu, wyniki i uwagi z ostatnich analiz (bez nagrań i bez szkieletu ruchu) oraz ostatnie treningi. Nie wysyłamy imienia, adresu e-mail, nagrań ani schorzeń zaznaczonych w planie; jeśli sam je opiszesz w pytaniu, trafią do Anthropic razem z nim.'),
+          tt('Podstawa: wykonanie umowy, czyli usługa, o którą prosisz, zadając pytanie (art. 6 ust. 1 lit. b RODO). Anthropic przetwarza dane jako nasz podmiot przetwarzający, zgodnie ze swoimi warunkami komercyjnymi dla API, i nie używa ich do trenowania modeli. Przekazanie do USA odbywa się na podstawie standardowych klauzul umownych lub programu EU-U.S. Data Privacy Framework. Serwer Pion nie zapisuje treści rozmowy; zapisuje tylko liczbę pytań i zużycie w danym dniu, żeby pilnować dziennego limitu. Rozmowa zostaje na Twoim urządzeniu, dopóki nie zaczniesz nowej.'),
+          tt('Odpowiedzi trenera pisze model językowy i mogą zawierać błędy. Nie są poradą medyczną ani nie zastępują lekarza czy fizjoterapeuty.'),
+        ],
+      },
+      {
         h: tt('Zgłoszenia błędów i analizy wysłane w czasie testów'),
         p: [
           tt('W czasie testów możesz wysłać zgłoszenie błędu lub pomysł. Zapisujemy jego treść, rodzaj, ekran, na którym powstało, e-mail, jeśli go podasz, oraz dane techniczne: model urządzenia i przeglądarki, rozmiar ekranu i język aplikacji. Podstawa: prawnie uzasadniony interes w usuwaniu błędów (art. 6 ust. 1 lit. f RODO). Przechowujemy je do zakończenia testów, najdłużej 24 miesiące.'),

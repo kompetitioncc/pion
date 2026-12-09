@@ -28,6 +28,7 @@ TRIAL_DAYS = "7"
 # https://<host>/api/auth/<google|facebook|apple>/callback. See docs/APPSTORE.md.
 # Beta data (bug reports, analyses testers choose to send): rows in D1, skeletons and videos in KV.
 # Schema: server/schema.sql. Admin view: /api/admin (secret ADMIN_PASSWORD).
+# AI coach (server/coach.ts): secret ANTHROPIC_API_KEY; optional var COACH_DAILY (questions per person per day, default 30).
 [[d1_databases]]
 binding = "DB"
 database_name = "pion"

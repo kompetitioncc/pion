@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../App';
 import { currentUser, deleteAccount, providers, sendCode, signInWith, signOut, verifyCode, type Providers, type User } from '../../auth/account';
 import { forgetSync, lastSynced, syncNow } from '../../auth/sync';
+import { clearChat } from '../../coach/chat';
 import { clearSessions } from '../../store/db';
 import { fmtDate } from './History';
 import { tt, ttf } from '../../i18n';
@@ -207,6 +208,7 @@ export function AccountPanel() {
                 await syncNow().catch(() => {});
                 await signOut();
                 forgetSync();
+                clearChat();
                 setConfirm(null);
               }}
             >
@@ -218,7 +220,7 @@ export function AccountPanel() {
                 await signOut();
                 forgetSync();
                 await clearSessions();
-                for (const k of ['pion.workouts', 'pion.plan', 'pion.workout']) localStorage.removeItem(k);
+                for (const k of ['pion.workouts', 'pion.plan', 'pion.workout', 'pion.coach']) localStorage.removeItem(k);
                 window.dispatchEvent(new Event('pion:sessions'));
                 window.dispatchEvent(new Event('pion:workout'));
                 window.dispatchEvent(new Event('pion:training'));

@@ -12,6 +12,12 @@ export const Mark = ({ size = 32 }: { size?: number }) => (
 );
 
 export const Icon = {
+  coach: () => (
+    <svg viewBox="0 0 24 24" {...S} aria-hidden="true">
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 10h8M8 13h5" />
+    </svg>
+  ),
   train: () => (
     <svg viewBox="0 0 24 24" {...S} aria-hidden="true">
       <path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10" />

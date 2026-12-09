@@ -1,3 +1,4 @@
+import { clearChat } from '../../coach/chat';
 import { useEffect, useState } from 'react';
 import { COPYRIGHT } from '../../legal/docs';
 import { useApp } from '../../App';
@@ -283,6 +284,7 @@ export function Account() {
                     clearPrefs();
                     clearTraining();
                     clearWorkouts();
+                    clearChat();
                     try {
                       localStorage.setItem('pion.sample', '1');
                     } catch {
