@@ -1,5 +1,7 @@
 # Pion
 
+© 2026 Jakub Obitko. Wszelkie prawa zastrzeżone. Kod nie jest objęty żadną licencją open source, zobacz [LICENSE](LICENSE).
+
 Analiza techniki ćwiczeń siłowych z nagrania telefonem. Użytkownik wybiera ćwiczenie, nagrywa serię (albo włącza kamerę na żywo), a Pion:
 
 - wykrywa 33 punkty ciała w każdej klatce (MediaPipe Pose Landmarker, **w całości na urządzeniu**),

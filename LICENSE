@@ -1,0 +1,17 @@
+Copyright (c) 2026 Jakub Obitko. Wszelkie prawa zastrzeżone. All rights reserved.
+
+Ten kod źródłowy, wygląd aplikacji, nazwa i logo Pion, reguły oceny techniki, wzorce ruchu,
+sposób układania planów, teksty i grafiki są własnością Jakuba Obitko i są chronione ustawą
+z 4 lutego 1994 r. o prawie autorskim i prawach pokrewnych.
+
+Udostępnienie tego repozytorium nie oznacza udzielenia licencji. Bez pisemnej zgody autora
+zabronione jest kopiowanie, powielanie, rozpowszechnianie, modyfikowanie, tworzenie opracowań
+oraz używanie tego kodu lub jego części, w całości lub we fragmentach, w jakimkolwiek celu.
+
+This source code and all related materials are proprietary. No licence is granted. Copying,
+redistribution, modification or use of any part of it without the author's prior written
+consent is prohibited.
+
+Wyjątek: pliki w public/models i public/wasm pochodzą z MediaPipe (Google) i podlegają licencji
+Apache 2.0; nagranie użyte w site/img/cc-squat* pochodzi z Wikimedia Commons (CC BY 3.0,
+autor: FitnessScape).
