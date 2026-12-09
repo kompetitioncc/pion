@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "cap:sync": "npm run build && npx cap sync"
+    "cap:sync": "npm run build && npx cap sync",
+    "build:preview": "tsc && VITE_MODEL_B64=1 vite build --outDir dist-preview && node scripts/b64-models.cjs dist-preview"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

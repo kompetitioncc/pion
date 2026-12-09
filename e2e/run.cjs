@@ -7,7 +7,7 @@ const [,, video, ex = 'Przysiad', out = '/tmp/shots', w = '1280', h = '860'] = p
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error' || /analysis took|frames \d+/.test(m.text())) errs.push(m.type() + ': ' + m.text()); });
   p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await p.goto('http://localhost:4173/');
+  await p.goto(process.env.BASE || 'http://localhost:4173/');
   await p.waitForSelector('.card');
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${out}/home.png`, fullPage: true });

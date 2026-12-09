@@ -35,15 +35,41 @@ async function fetchWithProgress(url: string, onBytes?: (got: number, total: num
   return out;
 }
 
+function fromBase64(text: Uint8Array): Uint8Array {
+  const bin = atob(new TextDecoder().decode(text).trim());
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 export function loadDetector(kind: ModelKind, onBytes?: (got: number, total: number) => void): Promise<Detector> {
   const hit = cache.get(kind);
   if (hit) return hit;
   const job = (async () => {
+    // MediaPipe hands every frame to the model through a WebGL texture, even on the CPU delegate.
+    // Lockdown Mode on iOS and some hardened browsers switch WebGL off: say so before a 12 MB download.
+    if (!hasWebGL())
+      throw new Error(
+        'Ta przeglądarka ma wyłączone WebGL, a bez niego model ruchu nie zadziała. Na iPhonie wyłącz tryb blokady dla tej strony albo otwórz Pion w innej przeglądarce.',
+      );
     const vision = await import('@mediapipe/tasks-vision');
     const base = new URL('./', document.baseURI).href;
+    // hosts that cannot serve binary .task files get the model as base64 text (VITE_MODEL_B64=1)
+    const b64 = import.meta.env.VITE_MODEL_B64 === '1';
     const [fileset, model] = await Promise.all([
       vision.FilesetResolver.forVisionTasks(base + 'wasm'),
-      fetchWithProgress(`${base}models/pose_landmarker_${kind}.task`, onBytes),
+      b64
+        ? fetchWithProgress(`${base}models/pose_landmarker_${kind}.b64.txt`, onBytes).then(fromBase64)
+        : fetchWithProgress(`${base}models/pose_landmarker_${kind}.task`, onBytes),
     ]);
     const make = (delegate: 'GPU' | 'CPU') =>
       vision.PoseLandmarker.createFromOptions(fileset, {
