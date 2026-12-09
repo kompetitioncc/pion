@@ -437,10 +437,17 @@ export default {
     // back (Apple posts cross-site, so the cookie is not sent) and requests from a signed-in app
     const open = path.startsWith('/api/admin') || /^\/api\/auth\/(apple|google|facebook)\/callback$/.test(path) || !!uid;
     // closed beta: the gate first, then the app's files
-    if ((env.BETA === '1' || env.BETA_CODES) && !open) {
+    // BETA = "0" opens the app to everyone (no invite code), even with BETA_CODES still set
+    const gated = env.BETA !== '0' && (env.BETA === '1' || !!env.BETA_CODES);
+    if (gated && !open) {
       const g = await gate(req, env);
       if (g) return g;
-      if (!new URL(req.url).pathname.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));
+      if (!path.startsWith('/api/') && env.ASSETS) return noindex(await env.ASSETS.fetch(req));
+    }
+    // open: the same files, still kept out of search engines until the public launch
+    if (!gated && !path.startsWith('/api/') && env.ASSETS) {
+      if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain', 'x-robots-tag': 'noindex, nofollow' } });
+      return noindex(await env.ASSETS.fetch(req));
     }
     const origin = req.headers.get('origin') ?? '';
     const cors: Record<string, string> = origins(env).includes(origin)

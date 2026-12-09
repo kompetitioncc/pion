@@ -157,3 +157,19 @@ describe('App Review and the beta in the native app', () => {
     expect(ok.headers.get('access-control-allow-headers')).toContain('x-pion-invite');
   });
 });
+
+describe('beta switched off', () => {
+  it('serves the app and the API without an invite, still not indexed', async () => {
+    mockFetch();
+    const ASSETS = { fetch: async () => new Response('<html>app</html>', { headers: { 'content-type': 'text/html' } }) };
+    const { call } = setup({ BETA: '0', BETA_CODES: 'ALPHA', ASSETS } as never);
+    const page = await call('/app/', { headers: { accept: 'text/html' } });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('app');
+    expect(page.headers.get('x-robots-tag')).toContain('noindex');
+    expect(await (await call('/robots.txt')).text()).toContain('Disallow: /');
+    expect((await call('/api/auth/providers')).status).toBe(200);
+    // without an account or invite, sending still needs a sign-in
+    expect((await call('/api/feedback', { method: 'POST', body: '{"text":"x"}' })).status).toBe(401);
+  });
+});

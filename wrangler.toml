@@ -1,7 +1,7 @@
 # Closed beta on Cloudflare Workers (connected to this GitHub repo: every push to main deploys).
 # `wrangler deploy` runs [build] first: the app with VITE_BETA=1 and the site, into dist-beta/.
 # Invite codes: secret BETA_CODES (comma-separated), set in the dashboard (Worker → Settings →
-# Variables and Secrets) or with `npx wrangler secret put BETA_CODES`. Without it nobody gets in.
+# Variables and Secrets) or with `npx wrangler secret put BETA_CODES`. They apply only with BETA = "1".
 name = "pion"
 main = "server/worker.ts"
 compatibility_date = "2026-11-01"
@@ -14,11 +14,12 @@ command = "npm run build:beta"
 directory = "dist-beta"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# every request goes through the invite gate first
+# every request goes through the worker first (invite gate when on, no-index header)
 run_worker_first = true
 
 [vars]
-BETA = "1"
+# "1": closed beta behind invite codes; "0": open to everyone without a code (still not indexed by search engines)
+BETA = "0"
 # the iOS (capacitor://localhost) and Android (https://localhost) apps call the API cross-origin
 APP_ORIGINS = "capacitor://localhost,https://localhost"
 # sign-in and Strava come back to the native app on this URL scheme (Info.plist, AndroidManifest)
