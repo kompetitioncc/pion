@@ -114,6 +114,8 @@ export function setAdvice(vl: number | null, goal: Goal): string | null {
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   if (vl > stop + 0.08)
     return `Spadek prędkości ${pct(vl)} to więcej niż ${pct(stop)} zalecane dla tego celu. Zakończ serię wcześniej albo zmniejsz ciężar: ostatnie powtórzenia głównie męczą.`;
+  if (vl > stop + 0.02)
+    return `Spadek prędkości ${pct(vl)}, nieco ponad ${pct(stop)} zalecane dla tego celu. W następnej serii skończ o powtórzenie wcześniej.`;
   if (vl < stop - 0.12 && goal === 'masa')
     return `Spadek prędkości tylko ${pct(vl)}. Dla przyrostu mięśni możesz zrobić 1–3 powtórzenia więcej (do ok. ${pct(stop)}).`;
   return `Spadek prędkości ${pct(vl)}: w normie dla tego celu (do ${pct(stop)}).`;

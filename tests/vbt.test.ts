@@ -37,6 +37,8 @@ describe('velocity', () => {
   it('advises on velocity loss per goal', () => {
     expect(setAdvice(0.4, 'sila')).toMatch(/Zakończ serię wcześniej/);
     expect(setAdvice(0.15, 'sila')).toMatch(/w normie/);
+    expect(setAdvice(0.24, 'sila')).toMatch(/nieco ponad 20%/);
+    expect(setAdvice(0.21, 'sila')).toMatch(/w normie/);
   });
 
   it('splits one recording into sets on long rests', () => {

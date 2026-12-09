@@ -79,7 +79,7 @@ export async function exportVideo(
     const g = canvas.getContext('2d')!;
     const scale = width / an.width;
     const target = new ArrayBufferTarget();
-    const muxer = new Muxer({ target, video: { codec: 'avc', width, height, frameRate: FPS }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+    const muxer = new Muxer({ target, video: { codec: 'avc', width, height }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
     let failure: unknown = null;
     const enc = new VideoEncoder({
       output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),

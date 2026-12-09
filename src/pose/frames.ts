@@ -61,7 +61,31 @@ function drawRotated(g: CanvasRenderingContext2D, src: CanvasImageSource, sw: nu
   g.restore();
 }
 
-async function demux(blob: Blob): Promise<{ info: Movie; samples: Sample[]; description?: Uint8Array; rot: number }> {
+/** What part of the media the player shows: phones trim clips with an edit list instead of re-encoding. */
+interface Edit {
+  /** Media time (s) shown at player time `delay`. */
+  start: number;
+  /** Empty lead-in before the media starts (s). */
+  delay: number;
+  /** Shown length (s), 0 = to the end. */
+  len: number;
+}
+
+function editOf(trak: unknown, movieScale: number, mediaScale: number): Edit | null {
+  const entries = (trak as { edts?: { elst?: { entries?: { segment_duration: number; media_time: number }[] } } }).edts?.elst?.entries;
+  if (!entries?.length || !movieScale || !mediaScale) return null;
+  let delay = 0;
+  for (const e of entries) {
+    if (e.media_time === -1) {
+      delay += e.segment_duration / movieScale;
+      continue;
+    }
+    return { start: e.media_time / mediaScale, delay, len: e.segment_duration / movieScale };
+  }
+  return null;
+}
+
+async function demux(blob: Blob): Promise<{ info: Movie; samples: Sample[]; description?: Uint8Array; rot: number; edit: Edit | null }> {
   const file = createFile();
   const samples: Sample[] = [];
   let info: Movie | null = null;
@@ -95,12 +119,13 @@ async function demux(blob: Blob): Promise<{ info: Movie; samples: Sample[]; desc
       break;
     }
   }
-  return { info: movie, samples, description, rot: rotationOf(track.matrix as unknown as number[]) };
+  const edit = editOf(trak, movie.timescale, track.timescale);
+  return { info: movie, samples, description, rot: rotationOf(track.matrix as unknown as number[]), edit };
 }
 
 async function viaWebCodecs(job: FrameJob): Promise<void> {
   if (typeof VideoDecoder === 'undefined') throw new Error('no WebCodecs');
-  const { info, samples, description, rot } = await demux(job.blob);
+  const { info, samples, description, rot, edit } = await demux(job.blob);
   const track = info.videoTracks[0];
   const config: VideoDecoderConfig = {
     codec: track.codec.startsWith('vp08') ? 'vp8' : track.codec,
@@ -114,8 +139,12 @@ async function viaWebCodecs(job: FrameJob): Promise<void> {
   if (!samples.length) throw new Error('no samples');
 
   const g = job.canvas.getContext('2d')!;
-  const t0 = Math.min(...samples.slice(0, 32).map((s) => s.cts / s.timescale));
+  // player time = media time - edit start + lead-in; frames outside the shown range are skipped,
+  // so times match the <video> element and the overlay stays in sync on trimmed clips
+  const t0 = edit ? edit.start - edit.delay : Math.min(...samples.slice(0, 32).map((s) => s.cts / s.timescale));
+  const tEnd = edit?.len ? edit.delay + edit.len : Infinity;
   const step = 1 / job.fps;
+  const slack = step * 0.3;
   let next = 0;
   const queue: VideoFrame[] = [];
   let failure: unknown = null;
@@ -179,12 +208,17 @@ async function viaWebCodecs(job: FrameJob): Promise<void> {
         continue;
       }
       const t = f.timestamp / 1e6 - t0;
-      // keep the frame nearest to each sampling instant; frames arrive in presentation order
-      if (t + step / 2 >= next) {
+      if (t < -0.001 || t > tEnd + 0.001) {
+        f.close();
+        continue;
+      }
+      // one frame per sampling instant on a fixed grid (a small early slack absorbs jitter in
+      // variable-frame-rate phone clips); frames arrive in presentation order
+      if (t + slack >= next) {
         drawRotated(g, f, f.displayWidth, f.displayHeight, rot);
         f.close();
         await job.onFrame(Math.max(0, t));
-        next = Math.max(next + step, t + step / 2);
+        while (next <= t + slack) next += step;
         // yield now and then so the progress view can paint
         if (++drawn % 6 === 0) await new Promise((r) => setTimeout(r, 0));
       } else f.close();
@@ -200,6 +234,7 @@ async function viaPlayback(job: FrameJob): Promise<void> {
   if (!('requestVideoFrameCallback' in v)) throw new Error('no rVFC');
   const g = job.canvas.getContext('2d')!;
   const step = 1 / job.fps;
+  const slack = step * 0.3;
   let next = 0;
   let cost = 0; // ms spent per frame, smoothed
   await seek(v, 0);
@@ -217,12 +252,12 @@ async function viaPlayback(job: FrameJob): Promise<void> {
         return;
       }
       const t = meta.mediaTime;
-      if (t + step / 2 >= next) {
+      if (t + slack >= next) {
         const a = performance.now();
         g.drawImage(v, 0, 0, job.canvas.width, job.canvas.height);
         void job.onFrame(t);
         cost = cost ? cost * 0.9 + (performance.now() - a) * 0.1 : performance.now() - a;
-        next = Math.max(next + step, t + step / 2);
+        while (next <= t + slack) next += step;
         // play only as fast as the model can sample at the wanted rate (with some slack)
         const rate = Math.min(2, Math.max(0.25, 1000 / (job.fps * cost * 1.25)));
         if (Math.abs(rate - v.playbackRate) > 0.1) v.playbackRate = rate;
