@@ -11,7 +11,9 @@ export type View = 'side' | 'front' | 'oblique';
 export type Side = 0 | 1; // 0 = left landmark set, 1 = right
 export type Status = 'good' | 'warn' | 'bad';
 export type Half = 'ecc' | 'con';
-export type ExerciseId = 'squat' | 'deadlift' | 'rdl' | 'pushup' | 'ohp' | 'lunge';
+export type ExerciseId =
+  | 'squat' | 'frontsquat' | 'deadlift' | 'rdl' | 'hipthrust' | 'lunge' | 'bulgarian'
+  | 'bench' | 'pushup' | 'ohp' | 'row' | 'pullup';
 
 export type Seg =
   | 'trunk' | 'thigh' | 'shin' | 'foot' | 'upperarm' | 'forearm' | 'head';

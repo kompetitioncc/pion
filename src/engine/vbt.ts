@@ -13,12 +13,13 @@ interface Lift {
   slope: number;
 }
 
-/** Population values from the VBT literature (back squat, deadlift, press); RDL is an approximation. */
+/** Population values from the VBT literature (back squat, deadlift, bench and overhead press); RDL is an approximation. */
 export const LIFTS: Partial<Record<ExerciseId, Lift>> = {
   squat: { mvt: 0.3, slope: 0.0175 },
   deadlift: { mvt: 0.15, slope: 0.015 },
   rdl: { mvt: 0.25, slope: 0.016 },
   ohp: { mvt: 0.19, slope: 0.0165 },
+  bench: { mvt: 0.17, slope: 0.0165 },
 };
 
 export type Goal = 'sila' | 'masa' | 'technika';

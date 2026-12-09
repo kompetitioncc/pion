@@ -88,8 +88,8 @@ export function estimateCtx(poses: Pose[], ex: ExerciseDef): Omit<Ctx, 'legLen'>
   const visR = median(ps.map((p) => [12, 14, 24, 26, 28].reduce((a, i) => a + p[i].v - p[i].z * 0.5, 0)));
   const side: Side = visL >= visR ? 0 : 1;
   let f: number;
-  if (ex.id === 'pushup') {
-    f = median(ps.map((p) => j(p, 'shoulder', side).x - j(p, 'ankle', side).x));
+  if (ex.facingOf) {
+    f = median(ps.map((p) => ex.facingOf!(p, side)));
   } else {
     f = median(ps.map((p) => p[0].x - mid(p[7], p[8]).x));
     if (Math.abs(f) < 2) f = median(ps.map((p) => j(p, 'foot', side).x - j(p, 'heel', side).x));
@@ -155,7 +155,7 @@ export class Analyzer {
 
   /** Leg length measured on the set's standing frames; call after finish(). */
   get setLeg() {
-    return setLegLen(this.ctx, this.frames, this.reps);
+    return setLegLen(this.ctx, this.frames, this.reps, this.ex);
   }
 
   push(t: number, raw: Pose | null, width = 0, height = 0): LiveState {
@@ -170,9 +170,7 @@ export class Analyzer {
     let s: number | null = null;
     let p: number | null = null;
     if (pose) {
-      const leg = this.ctx.view === 'side'
-        ? dist(js(pose, 'hip', this.ctx), js(pose, 'ankle', this.ctx))
-        : dist(jm(pose, 'hip'), jm(pose, 'ankle'));
+      const leg = legOf(this.ex, this.ctx, pose);
       if (!this.opts.legLen && (!this.ctx.legLen || leg < this.ctx.legLen * 1.3)) this.ctx.legLen = Math.max(this.ctx.legLen, leg);
       s = this.ex.signal(pose, this.ctx);
       if (s !== null && Number.isFinite(s)) p = clamp((s - this.ex.start) / (this.ex.turn - this.ex.start), -0.3, 1.4);
@@ -438,11 +436,16 @@ export function trackingQuality(frames: FrameRec[], ctx: Ctx): { vis: number; sp
  * (start of each rep and the rest between reps) inside the first rep start … last rep end. The running maximum
  * kept while the clip plays also sees the walk-in, when the lifter may come closer to the camera.
  */
-export function setLegLen(ctx: Ctx, frames: FrameRec[], reps: Rep[]): number {
+/** Hip–ankle length, the scale reference; lifts done with bent legs (bench, hip thrust) sum thigh and shin instead. */
+function legOf(ex: ExerciseDef | undefined, ctx: Ctx, pose: Pose): number {
+  if (ex?.legOf) return ex.legOf(pose, ctx);
+  return ctx.view === 'side' ? dist(js(pose, 'hip', ctx), js(pose, 'ankle', ctx)) : dist(jm(pose, 'hip'), jm(pose, 'ankle'));
+}
+
+export function setLegLen(ctx: Ctx, frames: FrameRec[], reps: Rep[], ex?: ExerciseDef): number {
   if (!reps.length) return ctx.legLen;
   const lo = reps[0].start, hi = reps[reps.length - 1].end;
-  const len = (pose: Pose) =>
-    ctx.view === 'side' ? dist(js(pose, 'hip', ctx), js(pose, 'ankle', ctx)) : dist(jm(pose, 'hip'), jm(pose, 'ankle'));
+  const len = (pose: Pose) => legOf(ex, ctx, pose);
   const standing: number[] = [];
   const all: number[] = [];
   for (let i = lo; i <= hi && i < frames.length; i++) {
@@ -476,7 +479,7 @@ function summarize(
   const ts = frames.map((f) => f.t);
   const duration = ts.length ? ts[ts.length - 1] - ts[0] : 0;
   const fps = ts.length > 1 ? (ts.length - 1) / (duration || 1) : 0;
-  const leg = setLegLen(ctx, frames, reps);
+  const leg = setLegLen(ctx, frames, reps, ex);
   const cmPerPx = leg > 0 && profile.heightCm > 0 ? (0.47 * profile.heightCm) / leg : null;
 
   if (cmPerPx) {
