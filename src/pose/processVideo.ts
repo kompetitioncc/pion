@@ -2,7 +2,7 @@
 // pose on each, then run the analyzer again with a view fixed from the whole clip.
 // While reading, a provisional analyzer counts reps so the preview can draw coloured lines
 // and the count on the real video.
-import { Analyzer, estimateCtx, type LiveState } from '../engine/analyzer';
+import { Analyzer, analyzeSet, estimateCtx, type LiveState } from '../engine/analyzer';
 import { EXERCISES } from '../engine/exercises';
 import type { Analysis, ExerciseId, Pose, Profile } from '../engine/types';
 import { drawOverlay } from '../ui/overlay';
@@ -188,18 +188,7 @@ export async function processVideo(
 
   const ctx = estimateCtx(raw.map((r) => r.pose).filter((p): p is Pose => !!p), ex);
   if (q.has('debug')) (window as unknown as { __pion: unknown }).__pion = { raw, ctx, w, h };
-  const an = new Analyzer(exercise, { ...ctx, profile });
-  for (const r of raw) an.push(r.t, r.pose, w, h);
-  let analysis = an.finish();
-  // second pass with the body scale taken from the set itself (the first pass also saw the walk-in);
-  // it only re-reads the poses already found, so it costs milliseconds
-  const leg = an.setLeg;
-  if (leg > 0 && Math.abs(leg / (an.context.legLen || leg) - 1) > 0.02) {
-    const an2 = new Analyzer(exercise, { ...ctx, profile, legLen: leg });
-    for (const r of raw) an2.push(r.t, r.pose, w, h);
-    const second = an2.finish();
-    if (second.reps.length) analysis = second;
-  }
+  const analysis = analyzeSet(exercise, raw, ctx, profile, w, h);
 
   // one still per rep, at its turning point, with the skeleton drawn on it
   const thumbs: string[] = [];

@@ -65,6 +65,11 @@ export interface ExerciseDef {
   legOf?: (pose: Pose, ctx: Ctx) => number;
   /** Movement pattern, for grouping and plans. */
   pattern: Pattern;
+  /**
+   * The bar hangs from straight arms in front of the shins, feet planted (deadlift, RDL): from the side the plate
+   * hides the feet and hands while the bar is low, and both are put back where they must be (src/engine/ghostbody.ts).
+   */
+  hangingBar?: boolean;
 }
 
 export type Pattern = 'squat' | 'hinge' | 'single' | 'hpush' | 'vpush' | 'hpull' | 'vpull';
@@ -341,6 +346,7 @@ const squat: ExerciseDef = {
 const rdl: ExerciseDef = {
   id: 'rdl',
   pattern: 'hinge',
+  hangingBar: true,
   name: tt('Martwy ciąg rumuński'),
   short: tt('Zawias biodrowy ze sztangą lub hantlami'),
   free: false,
@@ -475,6 +481,7 @@ const barHeight = (p: Pose, c: Ctx) => (c.legLen > 0 ? (js(p, 'ankle', c).y - js
 const deadlift: ExerciseDef = {
   id: 'deadlift',
   pattern: 'hinge',
+  hangingBar: true,
   name: tt('Martwy ciąg'),
   short: tt('Klasyczny, sztanga z podłogi'),
   free: false,

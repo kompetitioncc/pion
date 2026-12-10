@@ -4,7 +4,8 @@
 // above and behind the lifter. So: segment lengths are the set's medians, the ankle is this frame's only when
 // it is believable and otherwise the set's usual one, and with too few believable frames there is no ghost.
 import { dist, median } from './geometry';
-import type { FrameRec, Pose, Pt, Side } from './types';
+import type { ExerciseDef } from './exercises';
+import type { Ctx, FrameRec, Pose, Pt, Side } from './types';
 
 export interface SteadyBody {
   /** Median ankle and foot over the believable frames, image px. */
@@ -14,8 +15,16 @@ export interface SteadyBody {
   thigh: number;
 }
 
-const ANKLE = [27, 28], KNEE = [25, 26], HIP = [23, 24], FOOT = [31, 32];
+const SHOULDER = [11, 12], ELBOW = [13, 14], WRIST = [15, 16], ANKLE = [27, 28], KNEE = [25, 26], HIP = [23, 24], HEEL = [29, 30], FOOT = [31, 32];
 const MIN_V = 0.5;
+
+/** Trunk within 30° of vertical, ankle seen below the knee: in a hinge the bar is at the thighs, clear of the feet. */
+function upright(p: Pose, side: Side): boolean {
+  const sh = p[SHOULDER[side]], h = p[HIP[side]], k = p[KNEE[side]], a = p[ANKLE[side]];
+  if (!(sh.v >= MIN_V && h.v >= MIN_V && k.v >= MIN_V && a.v >= MIN_V)) return false;
+  const up = h.y - sh.y;
+  return up > 0 && Math.abs(sh.x - h.x) < 0.58 * up && a.y > k.y && k.y > h.y;
+}
 
 /** Ankle below the knee with the shin within 45° of vertical, and a shin of sensible length for the thigh. */
 export function believable(p: Pose, side: Side): boolean {
@@ -68,5 +77,73 @@ export function ghostPose(p: Pose, side: Side, b: SteadyBody): Pose {
   out[ANKLE[side]] = ankle;
   out[FOOT[side]] = foot;
   out[KNEE[side]] = { ...p[KNEE[side]], ...knee };
+  return out;
+}
+
+/**
+ * Feet that stay where they are standing. In a deadlift or an RDL filmed from the side, the plate hides the shins
+ * and feet while the bar is low, and the model guesses an ankle somewhere behind the plate, often by its hub (it
+ * loses the hands there too, so the bar's own landmark cannot say where the bar is). The feet do not move during
+ * these lifts, and while the lifter stands tall the bar is at the thighs and the feet can be seen. So: where the
+ * feet are is taken from the frames with the trunk near upright, and in the other frames an ankle, heel or foot
+ * that has wandered off from there is put back. Done once over the whole set, before the analysis, so the
+ * skeleton on screen, the rules and the measurements all use the same feet. Other lifts (in a squat the plates
+ * are up by the shoulders and the feet are in plain view), and clips with too few upright frames, come back unchanged.
+ */
+export function steadyFeet<T extends { pose: Pose | null }>(raw: T[], ex: ExerciseDef, ctx: Pick<Ctx, 'side' | 'view'>): T[] {
+  if (!ex.hangingBar || ctx.view !== 'side') return raw;
+  let out = raw;
+  for (const side of [0, 1] as Side[]) {
+    const clear = (p: Pose) => upright(p, side);
+    const seen = raw.filter((r) => r.pose && clear(r.pose)).map((r) => r.pose!);
+    if (seen.length < 5) continue;
+    const at = (k: number): Pt => ({ x: median(seen.map((p) => p[k].x)), y: median(seen.map((p) => p[k].y)) });
+    const ankle = at(ANKLE[side]), heel = at(HEEL[side]), foot = at(FOOT[side]);
+    const leg = median(seen.map((p) => dist(p[HIP[side]], p[ANKLE[side]])));
+    if (!(leg > 0)) continue;
+    const tol = 0.1 * leg;
+    out = out.map((r) => {
+      const p = r.pose;
+      if (!p || clear(p)) return r;
+      // close to where the feet stand: the model's own reading, jitter and all, is kept
+      if (dist(p[ANKLE[side]], ankle) <= tol) return r;
+      const q = p.slice();
+      q[ANKLE[side]] = { ...p[ANKLE[side]], ...ankle };
+      q[HEEL[side]] = { ...p[HEEL[side]], ...heel };
+      q[FOOT[side]] = { ...p[FOOT[side]], ...foot };
+      return { ...r, pose: q };
+    });
+  }
+  return out;
+}
+
+/**
+ * Hands at the end of straight arms. In a deadlift or an RDL the bar hangs from straight arms, and with the bar
+ * low the plate hides the hands too: the model then puts the wrist up by the elbow. The bar's height (the
+ * deadlift's progress signal and its speed) is read from the wrist, so a lost hand makes a lift from the floor
+ * look like one already half done. The arm's length is taken from the upright frames, and a wrist that sits
+ * clearly closer to the shoulder than that is put at the arm's length straight below it, the elbow on the way.
+ */
+export function straightArms<T extends { pose: Pose | null }>(raw: T[], ex: ExerciseDef, ctx: Pick<Ctx, 'side' | 'view'>): T[] {
+  if (!ex.hangingBar || ctx.view !== 'side') return raw;
+  let out = raw;
+  for (const side of [0, 1] as Side[]) {
+    const S = SHOULDER[side], E = ELBOW[side], W = WRIST[side];
+    const seen = raw
+      .map((r) => r.pose)
+      .filter((p): p is Pose => !!p && upright(p, side) && p[W].v >= MIN_V && p[E].v >= MIN_V && p[W].y > p[S].y);
+    if (seen.length < 5) continue;
+    const arm = median(seen.map((p) => dist(p[S], p[W])));
+    const upper = median(seen.map((p) => dist(p[S], p[E])));
+    if (!(arm > 0) || !(upper > 0) || upper >= arm) continue;
+    out = out.map((r) => {
+      const p = r.pose;
+      if (!p || p[S].v < MIN_V || dist(p[S], p[W]) >= 0.8 * arm) return r;
+      const q = p.slice();
+      q[W] = { ...p[W], x: p[S].x, y: p[S].y + arm };
+      q[E] = { ...p[E], x: p[S].x, y: p[S].y + upper };
+      return { ...r, pose: q };
+    });
+  }
   return out;
 }

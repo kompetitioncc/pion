@@ -1,7 +1,7 @@
 // Streaming analyzer: feed it one pose per frame (live camera or offline video),
 // it smooths landmarks, tracks the movement, closes reps, grades rules and
 // finally returns a complete Analysis with velocity and power estimates.
-import { believable } from './ghostbody';
+import { believable, steadyFeet, straightArms } from './ghostbody';
 import { EXERCISES, type ExerciseDef, type RuleDef } from './exercises';
 import { PoseFilter } from './filter';
 import { clamp, dist, j, jm, js, median, mid } from './geometry';
@@ -410,6 +410,35 @@ export class Analyzer {
     }
     return summarize(this.ex, this.ctx, this.frames, this.reps, this.partials, this.opts.profile, this.width, this.height);
   }
+}
+
+/**
+ * A recorded set, from the poses found in every frame. Feet and hands the plate hides in a deadlift or an RDL are
+ * put back first (src/engine/ghostbody.ts). Then two passes: the second takes the body scale from the set itself
+ * (the first also saw the walk-in); it only re-reads the poses, so it costs milliseconds. Should the corrected
+ * poses come out unreliable where the model's own did not, the model's own are kept: a correction must not cost
+ * anyone their analysis.
+ */
+export function analyzeSet(
+  id: ExerciseId, raw: { t: number; pose: Pose | null }[], ctx: Omit<Ctx, 'legLen'>, profile: Profile, w: number, h: number,
+): Analysis {
+  const ex = EXERCISES[id];
+  const once = (poses: { t: number; pose: Pose | null }[]) => {
+    const an = new Analyzer(id, { ...ctx, profile });
+    for (const r of poses) an.push(r.t, r.pose, w, h);
+    const first = an.finish();
+    const leg = an.setLeg;
+    if (!(leg > 0) || Math.abs(leg / (an.context.legLen || leg) - 1) <= 0.02) return first;
+    const an2 = new Analyzer(id, { ...ctx, profile, legLen: leg });
+    for (const r of poses) an2.push(r.t, r.pose, w, h);
+    const second = an2.finish();
+    return second.reps.length ? second : first;
+  };
+  const set = straightArms(steadyFeet(raw, ex, ctx), ex, ctx);
+  const a = once(set);
+  if (set === raw || !a.unreliable) return a;
+  const own = once(raw);
+  return own.unreliable ? a : own;
 }
 
 /**
